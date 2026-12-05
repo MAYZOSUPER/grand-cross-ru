@@ -69,9 +69,9 @@ const tierExample=id=>window.GC_TIERS.teamTiers.find(r=>r.id===id);
 actions.tierTrial=id=>{
  const r=tierExample(id);if(!r)return;
  const missing=r.slots.filter(x=>!owned(x)).map(full);
- modal('Примерить команду в состав B?',`<p>${esc(r.name)}. Герои займут позиции из гайда. Сравнение откроется для PvP без экипировки.</p><p class="sub">${missing.length?'Вне твоей коллекции · '+esc(missing.join(' / ')):'Все четверо уже есть в коллекции.'}</p><div class="controls mt">${btn('tierApply:'+id,'Примерить','primary')}${btn('close','Отмена')}</div>`);
+ modal('Примерить в «'+teamLabel(state.side)+'»?',`<p>${esc(r.name)}. Герои займут позиции из гайда. Сравнение откроется для PvP без экипировки.</p><p class="sub">${missing.length?'Вне твоей коллекции · '+esc(missing.join(' / ')):'Все четверо уже есть в коллекции.'}</p><div class="controls mt">${btn('tierApply:'+id,'Примерить','primary')}${btn('close','Отмена')}</div>`);
 };
 actions.tierApply=id=>{
  const r=tierExample(id);if(!r||r.slots.length!==4||!r.slots.every(x=>card(x))||conflict(r.slots))return;
- state.B.team=r.slots.slice();delete state.B.links;state.B.associationGoal='pvp';state.side='B';state.mode='pvp';dismiss();navigate('bench');
+ active().team=r.slots.slice();delete active().links;active().associationGoal='pvp';active().preferredMode='pvp';state.mode='pvp';dismiss();navigate('bench');
 };

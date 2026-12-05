@@ -5,7 +5,9 @@ const collectionSize=36;
 let collectionPage=0;
 function baseFilters(){return {race:'all',property:'all',skill:'all'}}
 function collectionView(){
- return state.catalogView||={...baseFilters(),scope:window.GC_PUBLIC?'all':'owned',q:'',sort:'owned'};
+ const v=state.catalogView;
+ if(!v||typeof v!=='object'||Array.isArray(v)||typeof v.q!=='string'||!['all','owned','missing'].includes(v.scope))state.catalogView={...baseFilters(),scope:window.GC_PUBLIC?'all':'owned',q:'',sort:'owned'};
+ return state.catalogView;
 }
 function filterCards(ids,view){
  const terms=clean(view.q).trim().split(/\s+/).filter(Boolean);
@@ -13,7 +15,7 @@ function filterCards(ids,view){
  const h=card(id);
  return h&&terms.every(t=>clean(full(id)).includes(t))&&(view.race==='all'||[h.kind,h.subKind].includes(+view.race))&&
  (view.property==='all'||h.attribute===+view.property||(h.attribute===6&&['4','5'].includes(view.property)))&&
- (view.skill==='all'||h.roles.includes(view.skill));
+ (view.skill==='all'||(h.roles||[]).includes(view.skill));
  });
 }
 function filterFields(view,prefix){

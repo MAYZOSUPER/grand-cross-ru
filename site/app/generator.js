@@ -242,7 +242,7 @@ actions.simApply=i=>{
 actions.simConfirm=i=>{
   const s=simSettings(),r=simLast?.signature===simSignature(s)?simLast.teams[+i]:null;
   if(!r||conflict(r.team))return;
-  storeTeam(state.side,{team:r.team.slice(),gear:{},links:r.links.ids.slice(),associationGoal:s.goal});state.mode=simGoals[s.goal].bench;dismiss();navigate('bench');
+  storeTeam(state.side,{team:r.team.slice(),gear:{},links:r.links.ids.slice(),associationGoal:s.goal,preferredMode:simGoals[s.goal].bench});state.mode=simGoals[s.goal].bench;dismiss();navigate('bench');
 };
 function simResult(r,i,s){
   const goal=simGoals[s.goal],count=modeSize(goal.bench);
