@@ -127,6 +127,8 @@ function associationExplain(row,used){
     'Атака +'+t.atk+', оборона +'+t.def+', ОЗ +'+t.hp+' ('+row.rate+'%, суперприем '+row.ult+'/6'+(row.ultAssumed?' принят для расчёта':'')+').'
   ];
   if(row.fromReference.length)parts.push('Для '+row.fromReference.map(k=>({atk:'атаки',def:'обороны',hp:'ОЗ'})[k]).join(', ')+' взят максимум каталога '+(row.mode==='pvp'?'без экипировки.':'с экипировкой.'));
+  const personal=associationStats.filter(k=>!row.fromReference.includes(k)&&!row.missing.includes(k));
+  if(personal.length)parts.push('Из твоего профиля · '+personal.map(k=>({atk:'атака',def:'оборона',hp:'ОЗ'})[k]).join(', ')+'.');
   if(row.missing.length)parts.push('Для части характеристик нет исходных значений.');
   if(row.fate)parts.push('Узы судьбы · '+row.fate.text+'.');
   if(row.coop)parts.push('Доступна совместная атака.');

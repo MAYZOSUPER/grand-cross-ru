@@ -45,7 +45,7 @@ function positionAdvice(id,team){
 actions.hero=id=>{
  id=+id;const h=card(id),on=owned(id),source='https://7dshub.com/hero/'+id,matching=presets.filter(p=>p.slots().includes(id)),team=active().team;
  modal(h.name,`<div class="hero-id">${img(id)}<div><b>${esc(separateTitle(h))}</b><p class="sub">${on?'Есть в коллекции':'Нет в коллекции'}${state.levels[id]?' · уровень '+state.levels[id]:''}</p></div></div>
- <div class="controls mt">${linkProfileButton(id)}</div><div class="tile"><h3>${esc(h.passive||'Пассивный навык')}</h3><p class="sub">${esc(h.short)}</p><p class="sub">${slotRole(id)}</p>${link(source,'Открыть карточку героя')}</div>
+ <div class="controls mt">${linkProfileButton(id)}${on?btn('statImport:'+id,'Импорт прокачки'):''}</div><div class="tile"><h3>${esc(h.passive||'Пассивный навык')}</h3><p class="sub">${esc(h.short)}</p><p class="sub">${slotRole(id)}</p>${link(source,'Открыть карточку героя')}</div>
  ${on?`<h3 class="mt">Куда поставить в составе ${esc(teamLabel(state.side))}</h3><p class="note">${esc(positionAdvice(id,team))}</p><p class="sub">Режим «${modes[state.mode]}». Числа отражают изменения рассчитанных эффектов по получателям.</p><div class="library mt">${[0,1,2,3].map(i=>{
  const t=trySlot(team,i,id),d=t.reason?[]:compare(team,t.next,state.mode),up=d.filter(r=>r.after>r.before).length,down=d.filter(r=>r.after<r.before).length;
  const why=t.reason?'Конфликт · '+t.reason:(team[i]===id?'Уже на этой позиции':(i>=modeSize(state.mode)&&h.conditions.includes(1)?'Навык ждёт выхода на поле':`Получено или усилено ${up} · потеряно ${down}`));

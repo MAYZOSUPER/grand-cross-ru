@@ -107,12 +107,12 @@ actions.linkAuto=()=>{delete active().links;persist();render();notify('Объе�
 function validLinkProfile(p){
  if(p===undefined)return true;
  const good=n=>Number.isSafeInteger(n)&&n>=1&&n<=10000000;
- return !!p&&typeof p==='object'&&!Array.isArray(p)&&Object.entries(p).every(([id,x])=>card(id)&&x&&typeof x==='object'&&(!('ult'in x)||Number.isInteger(x.ult)&&x.ult>=1&&x.ult<=6)&&['base','gear'].every(k=>x[k]===undefined||x[k]&&typeof x[k]==='object'&&Object.keys(x[k]).length===3&&Object.keys(linkStatNames).every(f=>good(x[k][f]))));
+ return !!p&&typeof p==='object'&&!Array.isArray(p)&&Object.entries(p).every(([id,x])=>card(id)&&x&&typeof x==='object'&&(!('ult'in x)||Number.isInteger(x.ult)&&x.ult>=1&&x.ult<=6)&&['base','gear'].every(k=>x[k]===undefined||x[k]&&typeof x[k]==='object'&&!Array.isArray(x[k])&&Object.keys(x[k]).length>0&&Object.entries(x[k]).every(([f,v])=>Object.hasOwn(linkStatNames,f)&&good(v))));
 }
 actions.linkStats=s=>{
  const id=+s,h=card(id);if(!h)return;const value=state.linkBuild?.[id]||{};
  const fields=(k,label)=>`<fieldset class="linkfieldset"><legend>${label}</legend><div class="threefields">${Object.entries(linkStatNames).map(([field,name])=>`<label class="field">${name}<input name="${k}-${field}" type="number" step="1" min="1" max="10000000" placeholder="Из игры" value="${esc(value[k]?.[field]||'')}"></label>`).join('')}</div></fieldset>`;
- modal('Параметры объединения',`<div class="mini">${img(id)}<b>${esc(full(id))}</b></div><form id="linkform" data-id="${id}" class="mt"><label class="field">Уровень суперприема <select name="ult">${option(0,'Не указан',value.ult||0)}${[1,2,3,4,5,6].map(n=>option(n,n+'/6',value.ult||0)).join('')}</select></label>${fields('base','Без экипировки · обычный PvP')}${fields('gear','С экипировкой · остальные режимы')}<p class="meta">Для выбранного режима введи все три значения персонажа. Пустая группа использует значения из каталога.</p><div class="controls"><button type="submit" class="primary">Сохранить</button>${btn('close','Закрыть без изменений')}</div></form>`);
+ modal('Параметры объединения',`<div class="mini">${img(id)}<b>${esc(full(id))}</b></div><form id="linkform" data-id="${id}" class="mt"><label class="field">Уровень суперприема <select name="ult">${option(0,'Не указан',value.ult||0)}${[1,2,3,4,5,6].map(n=>option(n,n+'/6',value.ult||0)).join('')}</select></label>${fields('base','Без экипировки · обычный PvP')}${fields('gear','С экипировкой · остальные режимы')}<p class="meta">Для заполненных полей используются твои значения. Для пустых полей стенд берёт характеристики каталога.</p><div class="controls"><button type="submit" class="primary">Сохранить</button>${btn('close','Закрыть без изменений')}</div></form>${owned(id)?btn('statImport:'+id,'Импорт прокачки со скриншота','linkbtn'):''}`);
 };
 document.addEventListener('submit',e=>{
  if(e.target.id!=='linkform')return;e.preventDefault();
@@ -121,10 +121,12 @@ document.addEventListener('submit',e=>{
  for(const k of ['base','gear']){
  const keys=Object.keys(linkStatNames),values=keys.map(field=>String(f.get(k+'-'+field)||'').trim());
  if(values.every(x=>x===''))continue;
- if(values.some(x=>x==='')){notify('Введи все три характеристики выбранного режима.');return}
- data[k]=Object.fromEntries(keys.map((field,i)=>[field,Number(values[i])]));
+ data[k]=Object.fromEntries(keys.map((field,i)=>[field,values[i]]).filter(([,v])=>v!=='').map(([field,v])=>[field,Number(v)]));
  }
  if(!validLinkProfile({[id]:data}))return;
- state.linkBuild||={};if(Object.keys(data).length)state.linkBuild[id]=data;else delete state.linkBuild[id];
- benchLinkCache.clear();simLast=null;bannerRuns.clear();evaluationSerial++;dismiss();persist();render();notify('Параметры сохранены');
+ saveLinkProfile(id,data);dismiss();render();if(saveOK)notify('Параметры сохранены');
 });
+function saveLinkProfile(id,data){
+ state.linkBuild||={};if(Object.keys(data).length)state.linkBuild[id]=data;else delete state.linkBuild[id];
+ benchLinkCache.clear();associationCache.clear();simLast=null;bannerRuns.clear();evaluationSerial++;persist();
+}
