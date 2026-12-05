@@ -85,6 +85,11 @@ function associationEffect(host,donor,ult,w){
   const rule=rules[e.id],match=rule&&text.match(rule[0]);
   return {key,points:match?rule[1](match):0,note:e.name+' · '+text.replace(/\s+/g,' '),source:donor.source};
 }
+function specialBond(host,donor){
+  if(!host||!donor)return null;
+  const fates=host.fates||[];
+  return fates.find(f=>+f.partnerId===donor.id)||fates.find(f=>donor.heroId&&+f.partnerHeroId===donor.heroId)||null;
+}
 function associationBaseRow(receiverId,candidateId,mode,slot){
   const host=card(receiverId),donor=card(candidateId);
   if(!host||!donor)return null;
@@ -100,7 +105,7 @@ function associationBaseRow(receiverId,candidateId,mode,slot){
     else missing.push(name);
     transfer[name]=Math.floor((value*pct+1e-8)/100);
   }
-  const fate=(host.fates||[]).find(f=>+f.partnerId===donor.id||donor.heroId&&+f.partnerHeroId===donor.heroId)||null;
+  const fate=specialBond(host,donor);
   const coop=!!(fate?.canCoop&&host.coopSkills?.length);
   const statScore=transfer.atk*w.atk/350+transfer.def*w.def/300+transfer.hp*w.hp/4000;
   const base=(statScore+associationFateScore(fate,w)+(coop?0.65:0))*w.slot;
@@ -138,7 +143,9 @@ function linkRow(receiverId,candidateId,goal,slot=0,team=[receiverId],ids=[]){
   }
   return associationExplain(associationBaseRow(+receiverId,+candidateId,mode,slot),used);
 }
-function optimLinks(team,pool,goal){
+// For a constrained comparison, undefined allows a choice, null keeps a slot empty,
+// and a numeric ID pins that exact version. Infeasible pins have no solution.
+function optimLinks(team,pool,goal,pins=[],excludedPair=null){
   const normalized=Array.from({length:4},(_,i)=>Number(team?.[i])||null),mode=associationMode(goal);
   const version=associationBuildVersion();
   if(version!==associationVersion){associationCache.clear();associationVersion=version;}
@@ -152,13 +159,21 @@ function optimLinks(team,pool,goal){
     return associationCache.get(k);
   }
   const available=[...new Set((pool||[]).map(Number))].filter(id=>card(id)&&!normalized.some(host=>card(host)&&associationIsSame(card(host),card(id))));
-  const native=associationNative(normalized),choices=normalized.map((host,i)=>host?available.map(id=>cachedRow(host,id,i)):[]);
+  if(pins.some((id,i)=>id!=null&&(!available.includes(id)||!linkLegal(normalized,pins,i,id)||excludedPair?.slot===i&&excludedPair.id===id)))return null;
+  const reserved=pins.filter(Boolean).map(card);
+  const free=reserved.length?available.filter(id=>!reserved.some(h=>associationIsSame(h,card(id)))):available;
+  const native=associationNative(normalized),choices=normalized.map((host,i)=>{
+    if(!host||pins[i]===null)return [];
+    if(pins[i])return [cachedRow(host,pins[i],i)];
+    const candidates=excludedPair?.slot===i?free.filter(id=>id!==excludedPair.id):free;
+    return candidates.map(id=>cachedRow(host,id,i));
+  });
   // Each bound ignores exclusivity, so it can only overestimate the remaining gain.
   const upper=row=>row.baseScore+Math.max(0,row.effect&&!native.has(row.effect.key)?row.effect.points:0);
   for(const list of choices)list.sort((a,b)=>upper(b)-upper(a)||a.id-b.id);
   const rest=[0,0,0,0,0];
   for(let i=3;i>=0;i--)rest[i]=rest[i+1]+(choices[i].length?Math.max(upper(choices[i][0]),0):0);
-  let best=-1,bestRows=[];
+  let best=-Infinity,bestRows=[];
   const selected=[],used=new Set(native);
   function visit(i,score){
     if(i===4){if(score>best+1e-10){best=score;bestRows=selected.slice();}return;}
@@ -171,7 +186,7 @@ function optimLinks(team,pool,goal){
       selected[i]=row;visit(i+1,score+inc);selected.length=i;
       if(added)used.delete(e.key);
     }
-    selected[i]=null;visit(i+1,score);selected.length=i;
+    if(!pins[i]){selected[i]=null;visit(i+1,score);selected.length=i;}
   }
   visit(0,0);
   const ids=bestRows.map(row=>row?.id||null),rows=bestRows.map((row,i)=>{
@@ -179,5 +194,5 @@ function optimLinks(team,pool,goal){
     if(row?.effect?.points)used.add(row.effect.key);
     return out;
   });
-  return {ids,rows,score:Math.max(best,0)};
+  return {ids,rows,score:best};
 }

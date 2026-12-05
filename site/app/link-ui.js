@@ -25,8 +25,15 @@ function selectedLinks(build,mode=state.mode){
 }
 function linkSlotChip(i,team,plan){
  const id=plan.ids[i];
+ const bonds=team[i]?simPool().map(d=>({id:d,f:specialBond(card(team[i]),card(d))})).filter(x=>x.f):[];
+ const example=bonds.find(x=>x.id===id)||bonds[0];
+ const hint=example?`<small class="bond-hint">Особые связи · ${bonds.length}</small><small>${esc(full(example.id))} · ${esc(example.f.text)} · ${esc(coopLabel(team[i],example.f))}${bonds.length>1?' · ещё '+(bonds.length-1):''}</small>`:team[i]?`<small>${card(team[i])?.associationSchema?'Особых связей в пуле нет':'Данные об особых связях уточняются'}</small>`:'';
  return `<button class="linkslot" data-act="linkPick:${i}" ${team[i]?'':'disabled'} aria-label="${esc('Объединение · '+slotName(i)+' · '+(id?full(id):'выбрать героя'))}">
- ${id?img(id):'<span class="emptylink">+</span>'}<span><small>Объединение</small><b>${id?esc(card(id).name):'Свободно'}</b></span></button>`;
+ ${id?img(id):'<span class="emptylink">+</span>'}<span><small>Объединение</small><b>${id?esc(card(id).name):'Свободно'}</b>${hint}</span></button>`;
+}
+function coopLabel(hostId,fate){
+ const skill=fate?.canCoop&&card(hostId)?.coopSkills?.[0];
+ return fate?.canCoop?(skill?.name||'Совместная атака · название уточняется'):'Без совместной атаки';
 }
 function linkTools(){
  return `<div class="linktools"><div class="controls">${btn('linkAuto','Подобрать объединения','linkbtn')}${btn('simEdit','Выбрать пул')}</div><span class="meta">${Array.isArray(active().links)?'Выбранные ячейки':'Автоподбор'} · в пуле ${simPool().length}</span></div>`;
@@ -61,16 +68,30 @@ function linkDelta(left,right){
 let linkPickerSlot=0,linkQuery='',linkLimit=32;
 function linkList(){
  const team=active().team,ids=selectedLinks(active()).ids,slot=linkPickerSlot,goal=benchLinkGoal(active(),state.mode);
+ const specials=[];
  const ordered=simPool().filter(id=>clean(full(id)).includes(clean(linkQuery))).map(id=>{
  const available=linkLegal(team,ids,slot,id),preview=ids.slice();preview[slot]=id;
  const r=available?linkRow(team[slot],id,goal,slot,team,preview):null;
+ const fate=specialBond(card(team[slot]),card(id));
+ if(fate){specials.push({id,fate,available,r});return null;}
  return {id,available,r};
- }).sort((a,b)=>Number(b.available)-Number(a.available)||(b.r?.score||0)-(a.r?.score||0)||full(a.id).localeCompare(full(b.id),'ru'));
- return `<div class="library choose">${ordered.slice(0,linkLimit).map(({id,available,r})=>pick(id,'linkAssign:'+slot+':'+id,available?(r?.reason||'Можно объединить'):'Конфликт с героем боевого состава или другой ячейки.',!available)).join('')||'<p class="sub">Подходящих героев в этом пуле нет.</p>'}</div>
+ }).filter(Boolean).sort((a,b)=>Number(b.available)-Number(a.available)||(b.r?.score||0)-(a.r?.score||0)||full(a.id).localeCompare(full(b.id),'ru'));
+ const specialRows=specials.sort((a,b)=>Number(b.id===ids[slot])-Number(a.id===ids[slot])||full(a.id).localeCompare(full(b.id),'ru')).map(({id,fate,available})=>{
+ const where=bondLocation(team,ids,slot,id),selected=id===ids[slot];
+ return `<article class="bond-option" data-bond="${id}"><div class="mini">${img(id)}<div><b>${esc(full(id))}</b><small>${esc(selected?'В этой ячейке':where.label)}</small></div></div>
+ <div class="bond-benefit"><b>${esc(fate.text)}</b><small>${esc(coopLabel(team[slot],fate))}</small></div>
+ <div class="controls">${available&&!selected?btn('linkAssign:'+slot+':'+id,'Поставить в ячейку'):''}${!selected&&where.field!==slot?btn('bondCompare:'+slot+':'+id,available?'Сравнить эффект':'Рассчитать перестановку','linkbtn'):''}</div></article>`;
+ }).join('');
+ return `<h3 class="mt">Особые связи из пула · ${specials.length}</h3>${specialRows||'<p class="sub">Подходящих особых связей по этому выбору нет.</p>'}
+ <h3 class="mt">Остальные герои</h3><div class="library choose">${ordered.slice(0,linkLimit).map(({id,available,r})=>{
+ const where=bondLocation(team,ids,slot,id);
+ return pick(id,(available?'linkAssign:':'bondCompare:')+slot+':'+id,available?r?.reason:where.label+(where.field!==slot?' · Рассчитать перестановку':''),where.field===slot);
+ }).join('')||'<p class="sub">Других подходящих героев по этому выбору нет.</p>'}</div>
  ${ordered.length>linkLimit?btn('linkMore','Показать ещё'):''}`;
 }
 actions.linkPick=i=>{
  const slot=+i;if(!active().team[slot])return;
+ bondReview=null;
  linkPickerSlot=slot;linkQuery='';linkLimit=32;const id=selectedLinks(active()).ids[slot];
  modal('Объединение · '+full(active().team[slot]),`<div class="controls">${id?linkProfileButton(id):''}${btn('linkClear:'+slot,'Освободить ячейку')}</div><input class="search mt" data-search="linkPool" aria-label="Поиск по пулу объединений" placeholder="Имя или титул"><div id="linklist">${linkList()}</div>`);
 };
