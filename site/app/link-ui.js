@@ -128,5 +128,14 @@ document.addEventListener('submit',e=>{
 });
 function saveLinkProfile(id,data){
  state.linkBuild||={};if(Object.keys(data).length)state.linkBuild[id]=data;else delete state.linkBuild[id];
- benchLinkCache.clear();associationCache.clear();simLast=null;bannerRuns.clear();evaluationSerial++;persist();
+ invalidateLinkProfiles();persist();
+}
+function invalidateLinkProfiles(){
+ benchLinkCache.clear();associationCache.clear();simLast=null;bannerRuns.clear();evaluationSerial++;
+}
+function commitLinkProfiles(profiles){
+ if(!Object.keys(profiles).length||!validLinkProfile(profiles))return false;
+ const next={...state,owned:[...new Set([...state.owned,...Object.keys(profiles).map(Number)])],linkBuild:{...state.linkBuild,...profiles}};
+ if(!persist(next))return false;
+ state=next;invalidateLinkProfiles();return true;
 }

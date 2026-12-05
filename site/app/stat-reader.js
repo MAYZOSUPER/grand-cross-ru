@@ -76,7 +76,11 @@ window.GCStatReader=(()=>{
       }
     }
     if(values.atk.size===1&&values.def.size===1)for(const hp of ocrHP)if(hp>Math.max(unique(values.atk),unique(values.def)))values.hp.add(hp);
-    return {...Object.fromEntries(keys.map(k=>[k,unique(values[k])])),text};
+    const parsed=Object.fromEntries(keys.map(k=>[k,unique(values[k])]));
+    // Text alone cannot distinguish the two columns in an enhancement preview.
+    // read() can recover the current column from the measured word positions.
+    if(materialPicker.test(text))parsed.atk=parsed.def=parsed.hp=null;
+    return {...parsed,text};
   }
   function words(data){
     return (data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(line=>line.words||[])))
@@ -133,13 +137,66 @@ window.GCStatReader=(()=>{
     if(!String(first.text||'').trim()&&b!==null&&(second.confidence??0)>=78)return b;
     return null;
   }
+  const materialPicker=/(?:select\s+materials|выб(?:рать|ери(?:те)?)\s+материал|выбор\s+материал)/i;
+  function previewRows(data,rect,image){
+    const detected=words(data),rows=[];
+    for(const word of detected){
+      const key=labelKeys.get(fold(word.text).replace(/[.:|]+$/,''));
+      if(!key)continue;
+      const b=word.bbox,height=Math.max(2,b.y1-b.y0),y=(b.y0+b.y1)/2;
+      const cells=detected.filter(v=>v.bbox.x0>=b.x1&&v.bbox.x0<b.x1+height*24&&
+        Math.abs((v.bbox.y0+v.bbox.y1)/2-y)<height*.55&&num(v.text)!==null)
+        .sort((a,b)=>a.bbox.x0-b.bbox.x0).map(v=>{
+          const box=v.bbox,sx=rect[2]/image.width,sy=rect[3]/image.height;
+          return {value:num(v.text),x:rect[0]+box.x0*sx,y:rect[1]+box.y0*sy,
+            right:rect[0]+box.x1*sx,h:(box.y1-box.y0)*sy};
+        });
+      if(cells.length)rows.push({key,cells});
+    }
+    return rows;
+  }
+  function pairedColumns(rows){
+    const pairs=rows.filter(r=>r.cells.length===2&&r.cells[1].x-r.cells[0].right>r.cells[0].h);
+    // Both right-aligned columns must recur on distinct labelled rows.
+    return pairs.filter(r=>pairs.some(s=>s.key!==r.key&&
+      Math.abs(s.cells[0].right-r.cells[0].right)<Math.max(s.cells[0].h,r.cells[0].h)&&
+      Math.min(Math.abs(s.cells[1].right-r.cells[1].right),Math.abs(s.cells[1].x-r.cells[1].x))<
+        Math.max(s.cells[1].h,r.cells[1].h)));
+  }
+  async function currentStats(worker,canvas,rows){
+    const result={atk:null,def:null,hp:null};
+    // At least two named rows must show two independently separated numbers.
+    // They establish the physical end of the CURRENT (left) column.
+    const pairs=pairedColumns(rows);
+    if(new Set(pairs.map(r=>r.key)).size<2)return result;
+    const ends=pairs.map(r=>r.cells[0].right).sort((a,b)=>a-b),column=ends[Math.floor(ends.length/2)];
+    for(const key of Object.keys(result)){
+      const anchors=rows.filter(r=>r.key===key).map(r=>r.cells[0]).filter(c=>Math.abs(c.right-column)<c.h*.85);
+      const estimates=new Set(anchors.map(a=>a.value)),confirmed=new Set(),boxes=new Set();
+      for(const a of anchors){
+        const pad=Math.max(2,Math.round(a.h*.22)),x=Math.max(0,Math.floor(a.x)-pad),y=Math.max(0,Math.floor(a.y)-pad);
+        const right=Math.min(canvas.width,Math.ceil(a.right)+pad),bottom=Math.min(canvas.height,Math.ceil(a.y+a.h)+pad);
+        const bounds=[x,y,right-x,bottom-y],token=bounds.join(',');
+        if(boxes.has(token)||right<=x||bottom<=y)continue;
+        boxes.add(token);
+        const tile=canvasRegion(canvas,bounds,Math.max(bounds[2],bounds[3]),1);
+        const n=await readField(worker,tile,key);
+        if(n!==null)confirmed.add(n);
+      }
+      const actual=unique(confirmed);
+      if(actual!==null&&estimates.has(actual))result[key]=actual;
+    }
+    return result;
+  }
   async function read(worker,canvas,progress){
     if(!canvas?.width||!canvas.height)throw Error('Пустое изображение.');
-    const w=canvas.width,h=canvas.height,log=[];
+    const w=canvas.width,h=canvas.height,log=[],columns=[];
     const observed=Object.fromEntries(keys.map(k=>[k,new Set()]));
-    async function pass(image){
+    async function pass(rect,target,scale){
+      const image=canvasRegion(canvas,rect,target,scale);
       const data=await recognize(worker,image,11,{},true),named=parse(data.text);
       const layout=lines(data.text).some(l=>previewHeading.test(l))?{}:spatial(data);
+      columns.push(...previewRows(data,rect,image));
       log.push(data.text||'');
       for(const key of keys){
         if(named[key]!=null)observed[key].add(named[key]);
@@ -147,16 +204,20 @@ window.GCStatReader=(()=>{
       }
     }
     progress?.(0,2);
-    await pass(canvasRegion(canvas,[0,0,w,h],1650,3));
+    await pass([0,0,w,h],1650,3);
     progress?.(1,2);
-    if(['atk','def','hp'].some(k=>!observed[k].size)&&!observed.ult.size&&!lines(log[0]).some(l=>previewHeading.test(l))){
+    const enhancement=materialPicker.test(log[0])||pairedColumns(columns).length>0;
+    if(enhancement||['atk','def','hp'].some(k=>!observed[k].size)&&!observed.ult.size&&!lines(log[0]).some(l=>previewHeading.test(l))){
       // The named stat panel is on the left in both native portrait screenshots
       // and the landscape client. Cropping excludes the hero art and upper wallet.
       const panelWidth=Math.min(w*.62,h*.48);
-      await pass(canvasRegion(canvas,[0,h*.18,panelWidth,h*.53],1500,7));
+      await pass([0,h*.18,panelWidth,h*.53],1500,7);
     }
+    const values=Object.fromEntries(keys.map(k=>[k,unique(observed[k])]));
+    if(enhancement||materialPicker.test(log.join('\n'))||pairedColumns(columns).length)
+      Object.assign(values,await currentStats(worker,canvas,columns));
     progress?.(2,2);
-    return {...Object.fromEntries(keys.map(k=>[k,unique(observed[k])])),text:log.join('\n\n')};
+    return {...values,text:log.join('\n\n')};
   }
   return {parse,read,readField};
 })();

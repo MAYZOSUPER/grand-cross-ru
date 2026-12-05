@@ -14,7 +14,7 @@ try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.v===1&&Ar
 const active=()=>getTeam(state.side),owned=id=>state.owned.includes(id),slotName=(i,mode=state.mode)=>i<modeSize(mode)?`MAIN · ${i+1}`:'SUB · запас';
 const actions={},changes={};let dialogContext=null,stimer,buildFilter='all';
 function notify(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(stimer);stimer=setTimeout(()=>e.classList.remove('show'),3500)}
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify(state));saveOK=true}catch{saveOK=false;notify('Браузер заблокировал сохранение. Можно выгрузить копию в «Мои герои».')}}
+function persist(snapshot=state){try{localStorage.setItem(storageKey,JSON.stringify(snapshot));saveOK=true}catch{saveOK=false;notify('Браузер заблокировал сохранение. Можно выгрузить копию в «Мои герои».')}return saveOK}
 function navigate(page){state.page=page;persist();render();window.scrollTo(0,0)}
 function modal(title,body){$('#modal').innerHTML=`<div class="bar"><h2>${esc(title)}</h2>${btn('close','Закрыть')}</div>${body}`;if(!$('#dialog').open)$('#dialog').showModal()}
 function dismiss(){if($('#dialog').open)$('#dialog').close();dialogContext=null}

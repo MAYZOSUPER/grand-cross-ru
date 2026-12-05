@@ -56,7 +56,7 @@
       errorHandler:()=>{},
       logger:event=>{
         if(!current(s)||!s.busy)return;
-        if(event.status==='recognizing text')setStatus(s,'Читаем изображение · '+Math.round(event.progress*100)+'%');
+        if(event.status==='recognizing text')setStatus(s,(s.prefix||'Читаем изображение')+' · '+Math.round(event.progress*100)+'%');
       }
     });
     if(!current(s)||s.epoch!==epoch){await worker.terminate();throw Error('Closed');}
@@ -94,6 +94,14 @@
     canvas.height=Math.max(1,Math.round(pic.naturalHeight*scale));
     canvas.getContext('2d',{willReadFrequently:true}).drawImage(pic,0,0,canvas.width,canvas.height);
     return canvas;
+  }
+  async function previewPending(s,f){
+    if(!f?.pending||f.decoded)return;
+    try{
+      const canvas=await decodeImage(f);
+      f.decoded=true;f.width=canvas.width;f.height=canvas.height;
+    }catch{f.pending=false;f.note='Не удалось открыть этот файл как изображение.';}
+    if(current(s)&&!s.busy&&s.batchEditing&&s.screens[s.active]===f)draw(s);
   }
 
   function heroOptions(term,id){
@@ -189,6 +197,7 @@
   function draw(s){
     if(!current(s))return;
     if(s.busy){root().innerHTML=`<div class="stat-working" role="status"><p id="statStatus">${esc(s.status)}</p><progress aria-label="Распознавание"></progress></div>${btn('statStop','Перейти к ручной проверке')}`;return;}
+    if(s.batch){root().innerHTML=GCStatBatch.html(s,sourcePanel);return;}
     const files=s.screens.length;
     const instruction='<p class="sub">Выбери точную версию героя. Загрузи его карточку с атакой, обороной и ОЗ. Если уровень суперприёма виден на другом экране, добавь и его. Снимки обрабатываются на этом устройстве.</p>';
     root().innerHTML=`${files||s.fixed?heroBand(s):instruction+ownedPicker(s)}${s.fixed&&!files?instruction:''}
@@ -197,10 +206,12 @@
         ${keys.map(k=>fieldRow(s,k)).join('')}<div id="statFooter">${footer(s)}</div></section></div>`:''}`;
   }
 
-  function newSession(id){
+  function newSession(id,batch=false){
     dispose();
     const fixed=owned(Number(id));
     const s={hero:fixed?Number(id):0,fixed,mode:'',search:'',screens:[],urls:[],active:0,edits:{},busy:false,status:'',notice:'',worker:null,epoch:0,crop:null,cropKey:'atk',zoom:false};
+    Object.assign(s,{batch,batchMode:'',decisions:{},sequence:0,batchEditing:false});
+    if(batch)s.index=GCStatIdentity.build(Object.values(heroes),window.GC_STAT_EN);
     session=s;
     document.getElementById('dialog').classList.add('stat-dialog');
     modal('Импорт прокачки','<div id="statImportBody"></div>');draw(s);
@@ -217,8 +228,21 @@
     if(!current(s))return;
     try{
       if(s.stop)return;
-      const result=await boundedRead(s,async()=>GCStatReader.read(await getWorker(s),canvas));
-      if(!current(s))return;
+      const result=await boundedRead(s,async()=>{
+        const worker=await getWorker(s),ocr=await GCStatReader.read(worker,canvas);
+        if(s.batch&&current(s)&&!s.stop){
+          let match;
+          try{match=await GCStatIdentity.readEvidence(worker,canvas,ocr,s.index);}
+          catch{match=GCStatIdentity.match(s.index,ocr);}
+          return {...ocr,match};
+        }
+        return ocr;
+      });
+      if(!current(s)||s.stop)return;
+      if(s.batch){
+        f.values=result;f.match=result.match;f.text=f.match?.text||result.text||'';f.note='';
+        return;
+      }
       const different=foreignHero(s,result.text||'');
       f.foreign=!!different;f.text=result.text||'';f.values=different?{}:result;
       f.note=different?'На скриншоте прочитана другая версия героя · '+full(different.id)+'. Проверь выбранный экран.':keys.some(k=>Number.isInteger(result[k]))?'':'Не удалось уверенно прочитать числа. Выдели нужное число или введи его по скриншоту.';
@@ -227,18 +251,33 @@
     }
   }
   async function processFiles(s,files,retry=false){
-    if(!current(s)||s.busy||!owned(s.hero)||!files.length)return;
+    if(!current(s)||s.busy||(!s.batch&&!owned(s.hero))||!files.length)return;
     s.busy=true;s.stop=false;s.notice='';s.crop=null;s.status='Готовим распознавание…';draw(s);
     try{
-      for(const [i,input] of files.entries()){
-        if(!current(s)||s.stop)return;
+      const queue=[];
+      let duplicates=0;
+      for(const input of files){
+        if(!current(s))return;
         if(!retry&&!(input.type?['image/png','image/jpeg','image/webp'].includes(input.type):/\.(png|jpe?g|webp)$/i.test(input.name))){s.notice='Для импорта выбери PNG, JPG или WebP.';continue;}
-        const f=retry?input:{url:URL.createObjectURL(input),name:input.name,values:{},decoded:false,text:'',note:''};
-        if(!retry){s.screens.push(f);s.active=s.screens.length-1;}
-        setStatus(s,`Читаем ${i+1} из ${files.length} · ${f.name}`);
-        try{await recognize(s,f);}catch{f.note='Не удалось открыть этот файл как изображение.';}
+        if(retry){queue.push(input);continue;}
+        let hash='';
+        if(s.batch&&window.crypto?.subtle){
+          try{hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await input.arrayBuffer()))).join('.');}catch{}
+          if(!current(s))return;
+          if(hash&&s.screens.some(f=>f.hash===hash)){duplicates++;continue;}
+        }
+        const f={url:URL.createObjectURL(input),name:input.name,values:{},decoded:false,text:'',note:'',overrides:{},seq:++s.sequence,pending:true,hash};
+        s.screens.push(f);queue.push(f);if(!s.batch)s.active=s.screens.length-1;
       }
-    }finally{if(current(s)){s.busy=false;draw(s);}}
+      if(duplicates)s.notice=[s.notice,'Повторных снимков пропущено · '+duplicates+'.'].filter(Boolean).join(' ');
+      for(const [i,f] of queue.entries()){
+        if(!current(s)||s.stop)break;
+        if(s.batch&&retry){f.match=null;f.values={};f.text='';f.note='';f.partialOK=false;}
+        s.prefix=`Читаем ${i+1} из ${queue.length} · ${f.name}`;setStatus(s,s.prefix);
+        try{await recognize(s,f);}catch{f.note='Не удалось открыть этот файл как изображение.';}
+        f.pending=Boolean(s.stop);
+      }
+    }finally{if(current(s)){s.prefix='';s.busy=false;draw(s);}}
   }
 
   function rect(a,b){return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)};}
@@ -266,12 +305,17 @@
       if(!current(s))return;
       if(s.stop)return;
       const number=await boundedRead(s,async()=>GCStatReader.readField(await getWorker(s),small,c.key));
-      if(Number.isInteger(number)){c.file.values[c.key]=number;delete s.edits[c.key];s.notice='Сверь прочитанное значение поля «'+labels[c.key]+'».';}
+      if(Number.isInteger(number)){c.file.values[c.key]=number;delete (s.batch?c.file.overrides:s.edits)[c.key];s.notice='Сверь прочитанное значение поля «'+labels[c.key]+'».';}
       else s.notice='Число не прочитано. Выдели его плотнее или введи вручную.';
     }catch{s.notice='Не удалось прочитать выделенное число.';}
     finally{if(current(s)){s.crop=null;s.busy=false;draw(s);}}
   };
-  actions.statImport=id=>newSession(id);
+  actions.statImport=id=>newSession(id,!Number(id));
+  actions.statSingle=()=>newSession(null);
+  GCStatBatch.bind(()=>session,draw,processFiles,(p,added)=>{
+    dispose();render();
+    modal('Прокачка сохранена',`<p>Обновлено героев · ${Object.keys(p.profiles).length}. Сохранено значений · ${p.changes}.</p>${added?'<p>Добавлено в «Мои герои» · '+added+'.</p>':''}<p class="sub">Стенд команд уже учитывает эти характеристики и уровни суперприёмов при подборе объединений.</p><div class="controls">${btn('nav:bench','Открыть стенд команд','primary')}${btn('close','Готово')}</div>`);
+  },previewPending);
   actions.statToFields=()=>document.getElementById('statMode')?.focus();
   actions.statStop=()=>{if(session?.busy)stopReading(session);};
   actions.statRoster=()=>{dispose();dismiss();collectionView().scope='all';navigate('roster');};
@@ -280,6 +324,7 @@
     const s=session;if(!s||s.busy)return;
     const [f]=s.screens.splice(s.active,1);if(f)URL.revokeObjectURL(f.url);
     s.active=Math.max(0,Math.min(s.active,s.screens.length-1));s.crop=null;s.notice='';
+    if(s.batch)s.batchEditing=false;
     if(!s.screens.length){s.edits={};s.mode='';}draw(s);
   };
   actions.statUse=(k,v)=>{if(session&&keys.includes(k)&&proposals(session,k).has(+v)){session.edits[k]=String(v);draw(session);}};
@@ -310,7 +355,7 @@
     if(el.id==='statHero'){s.hero=Number(el.value);document.getElementById('statFiles').disabled=!s.hero;}
     if(el.id==='statFiles')processFiles(s,Array.from(el.files));
     if(el.id==='statMode'){s.mode=el.value;draw(s);document.getElementById('statMode')?.focus({preventScroll:true});}
-    if(el.id==='statScreen'){s.active=Number(el.value);s.crop=null;s.zoom=false;draw(s);}
+    if(el.id==='statScreen'){s.active=Number(el.value);s.crop=null;s.zoom=false;s.batchSearch='';s.notice='';draw(s);if(s.batch)previewPending(s,s.screens[s.active]);}
     if(el.id==='statCropField')s.cropKey=el.value;
   });
   document.addEventListener('click',ev=>{

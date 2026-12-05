@@ -94,6 +94,20 @@
 .stat-field .field{margin-bottom:3px}.stat-variants{display:flex;flex-wrap:wrap;gap:4px 8px}
 .stat-transfer{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);margin:14px 0}
 #statFooter .primary{margin-top:8px}
+.batch-section,.batch-mode,.batch-save{margin-top:18px}
+.batch-drop{border:1px dashed var(--line);border-radius:8px;padding:12px}
+.batch-mode{max-width:380px}
+.batch-file,.batch-group,.batch-conflict{border-top:1px solid var(--line);padding:10px 0}
+.batch-file,.batch-file>div:first-child,.batch-save,.batch-suggestions{display:flex;align-items:center;gap:10px}
+.batch-file{justify-content:space-between;flex-wrap:wrap}
+.batch-file>div:first-child{min-width:0;max-width:100%}
+.batch-file img{width:44px;height:52px;object-fit:contain;flex:none;background:var(--paper);border-radius:4px}
+.batch-file b,.batch-file small,.batch-group small,.batch-save small{display:block;overflow-wrap:anywhere}
+.batch-group summary{cursor:pointer}.batch-group summary .mini{display:inline-flex;vertical-align:middle;max-width:94%}
+.batch-suggestions,.batch-save{flex-wrap:wrap}.batch-suggestions{margin:8px 0 14px}
+.batch-save{justify-content:space-between;border-top:1px solid var(--line);padding-top:14px}
+.batch-conflict button,.batch-suggestions button{white-space:normal;overflow-wrap:anywhere}
+.stat-dialog select,.stat-dialog .field{min-width:0;max-width:100%}
 @media(max-width:680px){.stat-layout{grid-template-columns:minmax(0,1fr);gap:8px}.stat-map img{max-height:42vh}.stat-dialog{padding:14px}.stat-dialog .bar{flex-wrap:wrap}}
 
 :root{--cover:url('./assets/cover.webp')}
