@@ -95,6 +95,18 @@
 .stat-transfer{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);margin:14px 0}
 #statFooter .primary{margin-top:8px}
 .batch-section,.batch-mode,.batch-save{margin-top:18px}
+#importLinkReport{margin:16px 0;overflow-wrap:anywhere}#importLinkInline{margin-bottom:16px}
+dialog:has(#importLinkReport){width:min(860px,96vw);max-height:92vh}
+.import-team{padding:14px;border:1px solid var(--line);border-radius:8px;margin:12px 0}
+.import-team h4{margin:0;font-size:1.05rem}.import-team p{margin:7px 0}
+.import-gain,.import-applied{color:var(--teal)}
+.import-swap{border-top:1px solid var(--line);margin:10px 0;padding-top:10px}
+.import-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin:8px 0}
+.import-pair small,.import-team>small{display:block;color:var(--muted)}
+.import-pair .mini{min-width:0}.import-pair .mini img{width:38px;height:38px;flex:none}
+.import-deltas{display:flex;flex-wrap:wrap;gap:6px 16px}
+.import-team>.primary,.import-team>.btn{margin-top:10px}
+@media(max-width:550px){.import-team{padding:10px}.import-pair{grid-template-columns:minmax(0,1fr);gap:8px}.import-pair>span{display:none}}
 .batch-drop{border:1px dashed var(--line);border-radius:8px;padding:12px}
 .batch-mode{max-width:380px}
 .batch-file,.batch-group,.batch-conflict{border-top:1px solid var(--line);padding:10px 0}

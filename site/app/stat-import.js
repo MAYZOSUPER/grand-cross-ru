@@ -312,9 +312,10 @@
   };
   actions.statImport=id=>newSession(id,!Number(id));
   actions.statSingle=()=>newSession(null);
-  GCStatBatch.bind(()=>session,draw,processFiles,(p,added)=>{
+  GCStatBatch.bind(()=>session,draw,processFiles,(p,added,before)=>{
     dispose();render();
-    modal('Прокачка сохранена',`<p>Обновлено героев · ${Object.keys(p.profiles).length}. Сохранено значений · ${p.changes}.</p>${added?'<p>Добавлено в «Мои герои» · '+added+'.</p>':''}<p class="sub">Стенд команд уже учитывает эти характеристики и уровни суперприёмов при подборе объединений.</p><div class="controls">${btn('nav:bench','Открыть стенд команд','primary')}${btn('close','Готово')}</div>`);
+    modal('Прокачка сохранена',`<p>Обновлено героев · ${Object.keys(p.profiles).length}. Сохранено значений · ${p.changes}.</p>${added?'<p>Добавлено в «Мои герои» · '+added+'.</p>':''}<section id="importLinkReport"></section><div class="controls mt">${btn('nav:bench','Открыть стенд команд')}${btn('close','Готово')}</div>`);
+    importLinks.show(before,Object.keys(p.profiles));
   },previewPending);
   actions.statToFields=()=>document.getElementById('statMode')?.focus();
   actions.statStop=()=>{if(session?.busy)stopReading(session);};
@@ -333,10 +334,12 @@
     const s=session;if(!s||s.busy||!owned(s.hero)||!s.screens.some(f=>f.decoded&&!f.foreign))return;
     const m=mergePreview(s);
     if(m.invalid||m.needMode||m.conflict||!m.count||!validLinkProfile({[s.hero]:m.next}))return;
-    const hero=s.hero;
-    saveLinkProfile(hero,m.next);dispose();render();
-    modal('Прокачка сохранена',`<div class="mini">${img(hero)}<b>${esc(full(hero))}</b></div><p class="sub">Для объединений сохранено новых значений · ${m.count}.${saveOK?'':' Браузер заблокировал сохранение на диск. Выгрузи профиль из «Мои герои».'}</p>
+    const hero=s.hero,before=importLinks.capture();
+    if(!commitLinkProfiles({[hero]:m.next})){s.notice='Не удалось сохранить прокачку. Проверь хранилище браузера и попробуй ещё раз.';draw(s);return;}
+    dispose();render();
+    modal('Прокачка сохранена',`<div class="mini">${img(hero)}<b>${esc(full(hero))}</b></div><p class="sub">Для объединений сохранено новых значений · ${m.count}.</p><section id="importLinkReport"></section>
       <div class="controls">${linkProfileButton(hero)}${btn('nav:bench','Открыть стенд команд','primary')}${btn('close','Готово')}</div>`);
+    importLinks.show(before,[hero]);
   };
   document.getElementById('dialog').addEventListener('close',()=>{if(!document.getElementById('dialog').open)dispose();});
   document.addEventListener('input',ev=>{

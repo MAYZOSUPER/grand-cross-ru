@@ -9,12 +9,12 @@ const pages={bench:['Стенд команд','Мастерская состав
 const paths={bench:'M3 5h7v7H3z M14 5h7v7h-7z M3 16h18v3H3z',builds:'M12 3 2 8l10 5 10-5z M3 12l9 5 9-5 M3 16l9 5 9-5',roster:'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20v-3a6 6 0 0 1 12 0v3z M16 6a3 3 0 0 1 0 6 M18 14a5 5 0 0 1 3 5',guide:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z M9 3v15 M15 6v15',journal:'M5 3h12l3 3v15H5z M8 9h8 M8 13h8 M8 17h5'};
 const icon=k=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
 const storageKey=window.GC_PUBLIC?'gc-grand-cross-ru:'+new URL('./',location.href).pathname:'gc-personal-lab-ru-v1';
-let state=fresh(),saveOK=true;
-try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.v===1&&Array.isArray(saved.A?.team)&&Array.isArray(saved.B?.team)&&Array.isArray(saved.owned))state={...state,...saved};}catch{}
+let state=fresh(),saveOK=true,lastStoredProfile=null;
+try{lastStoredProfile=localStorage.getItem(storageKey);const saved=JSON.parse(lastStoredProfile);if(saved?.v===1&&Array.isArray(saved.A?.team)&&Array.isArray(saved.B?.team)&&Array.isArray(saved.owned))state={...state,...saved};}catch{}
 const active=()=>getTeam(state.side),owned=id=>state.owned.includes(id),slotName=(i,mode=state.mode)=>i<modeSize(mode)?`MAIN · ${i+1}`:'SUB · запас';
 const actions={},changes={};let dialogContext=null,stimer,buildFilter='all';
 function notify(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(stimer);stimer=setTimeout(()=>e.classList.remove('show'),3500)}
-function persist(snapshot=state){try{localStorage.setItem(storageKey,JSON.stringify(snapshot));saveOK=true}catch{saveOK=false;notify('Браузер заблокировал сохранение. Можно выгрузить копию в «Мои герои».')}return saveOK}
+function persist(snapshot=state){try{const serialized=JSON.stringify(snapshot);localStorage.setItem(storageKey,serialized);lastStoredProfile=serialized;saveOK=true}catch{saveOK=false;notify('Браузер заблокировал сохранение. Можно выгрузить копию в «Мои герои».')}return saveOK}
 function navigate(page){state.page=page;persist();render();window.scrollTo(0,0)}
 function modal(title,body){$('#modal').innerHTML=`<div class="bar"><h2>${esc(title)}</h2>${btn('close','Закрыть')}</div>${body}`;if(!$('#dialog').open)$('#dialog').showModal()}
 function dismiss(){if($('#dialog').open)$('#dialog').close();dialogContext=null}
@@ -25,6 +25,7 @@ function render(){
  $('#kicker').textContent=p[1];$('#page-title').textContent=p[0];$('#subtitle').textContent=p[2];
  $('#view').innerHTML=({bench,builds,roster,guide,journal,sim:generator,tiers:tierPage,banners:bannerPage,library:libraryPage,updates:updatesPage})[page]();
  if(typeof decorateLiveHeader==='function')decorateLiveHeader();
+ if(typeof importLinks!=='undefined')importLinks.rendered();
  if(!saveOK)$('#view').insertAdjacentHTML('afterbegin','<p class="note">Браузер не сохраняет профиль между запусками.</p>');
 }
 function pick(id,action,detail='',disabled=false){const h=card(id);return `<button class="pick ${owned(id)?'markedhero':''}" data-owned="${owned(id)}" data-act="${esc(action)}" ${disabled?'disabled':''}>${img(id)}<span><b>${esc(h.name)}</b>${owned(id)?'<small class="ownedmark">✓ В коллекции</small>':''}<small>${esc(separateTitle(h))}</small>${detail?`<small>${esc(detail)}</small>`:''}</span></button>`}

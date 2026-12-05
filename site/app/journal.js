@@ -18,7 +18,7 @@ function validState(s){
 }
 actions.export=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Grand-Cross-профиль.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 actions.import=()=>$('#importfile').click();let incoming;
-actions.confirmImport=()=>{if(!incoming)return;state=incoming;incoming=null;dismiss();persist();render();notify('Профиль загружен')};
+actions.confirmImport=()=>{if(!incoming||!persist(incoming))return;state=incoming;incoming=null;invalidateLinkProfiles();dismiss();render();notify('Профиль загружен');importLinks.show(null,[],true)};
 document.addEventListener('change',async ev=>{
  const el=ev.target;
  if(el.id==='importfile'){try{const file=el.files[0];if(!file)return;if(file.size>5e6)throw Error();const value=JSON.parse(await file.text());if(window.GC_PUBLIC&&value&&Object.hasOwn(value,'resolved'))value.resolved={};if(!validState(value))throw Error();incoming=value;modal('Загрузить сохранённый профиль?',`<p>Текущие данные будут заменены. В копии ${value.owned.length} карточек и ${value.runs.length} записей боёв.</p><div class="controls mt">${btn('confirmImport','Загрузить','primary')}${btn('close','Отмена')}</div>`)}catch{notify('Не удалось прочитать профиль. Текущие данные сохранены.')}el.value='';return}

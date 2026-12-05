@@ -171,7 +171,8 @@ window.GCStatBatch=(()=>{
       const p=plan(s);
       if(!p.changes||p.needMode||p.issues.length||p.conflicts.length)return;
       const added=Object.keys(p.profiles).filter(id=>!owned(+id)).length;
-      if(commitLinkProfiles(p.profiles))done(p,added);
+      const before=importLinks.capture();
+      if(commitLinkProfiles(p.profiles))done(p,added,before);
       else{s.notice='Браузер не смог сохранить профиль. Освободи место в хранилище и повтори сохранение. Снимки открыты для проверки.';draw(s);}
     };
     document.addEventListener('input',e=>{

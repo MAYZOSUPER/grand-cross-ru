@@ -291,11 +291,12 @@
     if(!s || s.busy || s.edit!==null) return;
     const ids=uniqueAdditions(s);
     if(!ids.length) return;
-    state.owned=[...new Set([...state.owned,...ids])];
-    if(s.includePool && Array.isArray(state.simPool))state.simPool=[...new Set([...state.simPool,...ids])];
-    simLast=null;bannerRuns.clear();benchLinkCache.clear();evaluationSerial++;
-    Object.assign(collectionView(),baseFilters(),{scope:'owned',q:''});collectionPage=0;
-    dispose();dismiss();persist();render();if(saveOK)notify('Добавлено в «Мои герои» · '+ids.length);
+    const before=importLinks.capture();
+    const next={...state,owned:[...new Set([...state.owned,...ids])],catalogView:{...collectionView(),...baseFilters(),scope:'owned',q:''}};
+    if(s.includePool && Array.isArray(state.simPool))next.simPool=[...new Set([...state.simPool,...ids])];
+    if(!persist(next)){s.notice='Не удалось сохранить коллекцию. Попробуй ещё раз.';draw();return;}
+    state=next;invalidateLinkProfiles();collectionPage=0;
+    dispose();dismiss();render();notify('Добавлено в «Мои герои» · '+ids.length);importLinks.show(before,ids,true);
   };
 
   function dispose() {

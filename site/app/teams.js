@@ -7,7 +7,7 @@ function comparisonPair(s=state){
  return Array.isArray(pair)&&pair.length===2&&pair[0]!==pair[1]&&pair.every(k=>teamKeys(s).includes(k))?pair:['A','B'];
 }
 function teamOptions(){return Object.fromEntries(teamKeys().map(k=>[k,teamLabel(k)]))}
-function storeTeam(key,value){if(key==='A'||key==='B')state[key]=value;else state.extraTeams[key]=value}
+function storeTeam(key,value,target=state){if(key==='A'||key==='B')target[key]=value;else target.extraTeams[key]=value}
 function createTeam(name,build){
  let index=1;while(state.extraTeams?.['T'+index])index++;
  const key='T'+index;
