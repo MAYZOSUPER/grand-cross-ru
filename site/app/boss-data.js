@@ -713,6 +713,7 @@ const bossCatalog = {
     start: "2026-11-26",
     end: "2026-12-22",
     originalName: "Aboru",
+    nameProof: {"label":"Карта артефакта CR-044 · RU","url":"https://7dshub.com/api/artifact/card?lang=ru"},
     teams: [
       {"ids":[345007,331001,330802,326501],"label":"Автопрохождение","stage":"Автопрохождение","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/289091","date":"2026-12-03","refs":[425509,590166,585652,486102]},
       {"ids":[326102,330602,329802,330002],"label":"Автопрохождение","stage":"Автопрохождение","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/289091","date":"2026-12-03","refs":[477554,585650,565144,565146]},
@@ -720,7 +721,7 @@ const bossCatalog = {
   },
   "kimara": {
     group: "event",
-    name: "Кимара",
+    name: "Демон Кимара",
     bench: "beast",
     needs: ["damage","support"],
     advice: "Четыре героя выходят на поле. В событии 7,5-летия выбирай две ежедневные задачи.",
@@ -728,7 +729,8 @@ const bossCatalog = {
     calendar: "https://forum.netmarble.com/7ds_en/view/1/321517",
     start: "2026-12-02",
     end: "2026-12-22",
-    originalName: "Kimara",
+    originalName: "Demon Kimara",
+    nameProof: {"label":"Карта артефакта CR-013 · RU","url":"https://7dshub.com/api/artifact/card?lang=ru"},
     teams: [
       {"ids":[327002,330401,313305,330301],"label":"Автопрохождение","stage":"Автопрохождение","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/191574","date":"2026-12-03","refs":[490961,578277,348325,572954]},
       {"ids":[345007,331001,330802,326501],"label":"Автопрохождение","stage":"Автопрохождение","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/191574","date":"2026-12-03","refs":[425509,590166,585652,486102]},
@@ -738,7 +740,7 @@ const bossCatalog = {
   },
   "graeon": {
     group: "event",
-    name: "Греон",
+    name: "Graeon",
     bench: "beast",
     needs: ["damage","support"],
     advice: "Четыре героя выходят на поле. В событии 7,5-летия выбирай две ежедневные задачи.",
@@ -825,11 +827,13 @@ const bossCatalog = {
     name: "Лиллия",
     bench: "raid",
     needs: ["damage","aoe"],
-    advice: "Архив ротаций. Гайд показывает особенности этой версии боя.",
+    advice: "В этой ротации в отряд против Лиллии нельзя поставить героев группы «Семь Катастроф». Подбор учитывает это ограничение.",
     source: "https://gamewith.jp/7taizai/article/show/193511",
     rotation: true,
     recommended: [312002,304905,300921,300609],
+    excludedJob: 1,
     teams: [
+      {"ids":[304905,320002,300609,305002],"label":"Отряд игрока для прохождения","stage":"Экстремальная · архивная ротация","by":"UYA15 · JP","source":"https://siimgurakuro.jp/2020/11/02/%E3%80%90%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%E3%83%9C%E3%82%B9%E6%88%A6%E3%80%91%E3%83%AA%E3%83%AA%E3%82%A2%EF%BC%88extreme%EF%BC%89%E6%94%BB%E7%95%A5/","date":"2020-11-02","note":"Мелиодас и Дерриер наносят урон, Гаутер повышает ранги карт. Автор использовал отряд для автобоя с полностью пробуждёнными героями. Если отряд не выживает, автор советует снимать ослабление Лиллии, повышающее получаемый урон.","screen":"https://siimgurakuro.jp/wp-content/uploads/2020/11/img_3585_r.jpg"},
     ]
   },
   "disastershin": {
@@ -881,6 +885,7 @@ const bossCatalog = {
     rotation: true,
     recommended: [312002,304905,300405],
     teams: [
+      {"ids":[304905,320002,321005,310309],"label":"Отряд игрока для прохождения","stage":"Экстремальная · архивная ротация","by":"UYA15 · JP","source":"https://siimgurakuro.jp/2020/04/02/%E3%80%90%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%E3%83%9C%E3%82%B9%E6%88%A6%E3%80%91%E3%83%90%E3%83%AC%E3%83%B3%E3%83%86%E3%82%A3%EF%BC%88extreme%EF%BC%89%E6%94%BB%E7%95%A5/","date":"2020-04-02","note":"У Валенти высокая защита. Автор выбирает Мелиодаса Лоствейна для урона и проходит бой без лекаря. В этой ротации Валенти уязвима к заморозке и окаменению.","screen":"https://siimgurakuro.jp/wp-content/uploads/2020/04/img_2588_r.jpg"},
     ]
   },
   "disastereastin": {
@@ -893,17 +898,19 @@ const bossCatalog = {
     rotation: true,
     recommended: [312005,321005,320004,301307],
     teams: [
+      {"ids":[310309,321005,312005,301109],"label":"Отряд игрока для прохождения","stage":"Экстремальная · архивная ротация","by":"UYA15 · JP","source":"https://siimgurakuro.jp/2020/04/02/%E3%80%90%E3%82%A4%E3%83%99%E3%83%B3%E3%83%88%E3%83%9C%E3%82%B9%E6%88%A6%E3%80%91%E3%82%A4%E3%83%BC%E3%82%B9%E3%83%86%E3%82%A3%E3%83%B3%EF%BC%88extreme%EF%BC%89%E6%94%BB%E7%95%A5/","date":"2020-04-02","note":"Эстин крадёт деление шкалы суперприёма при атаке. Эсканор наносит урон обычными картами с преимуществом атрибута. Если отряду не хватает выживаемости, автор советует взять лекаря.","screen":"https://siimgurakuro.jp/wp-content/uploads/2020/04/img_2574_r.jpg"},
     ]
   },
   "gloom": {
     group: "event",
-    name: "Глум",
+    name: "Демоническое существо Тьмы",
     bench: "beast",
     needs: ["damage","support"],
     advice: "Сверь условия задания события перед входом в бой.",
     source: "https://gamewith.jp/7taizai/article/show/257764",
     rotation: true,
-    originalName: "Gloom",
+    originalName: "Demonic Beast Gloom",
+    nameProof: {"label":"Карта артефакта CR-009 · RU","url":"https://7dshub.com/api/artifact/card?lang=ru"},
     teams: [
       {"ids":[326102,330002,328501,315204],"label":"Фарм","stage":"","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/257764","date":"2026-09-03","refs":[477554,565146,537268,538649]},
       {"ids":[329502,330102,315204,312005],"label":"Фарм","stage":"","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/257764","date":"2026-09-03","refs":[561078,569132,538649,170518]},
@@ -911,7 +918,7 @@ const bossCatalog = {
   },
   "baruja": {
     group: "event",
-    name: "Баруджа",
+    name: "Baruja",
     bench: "beast",
     needs: ["damage","support"],
     advice: "Сверь условия задания события перед входом в бой.",
@@ -926,13 +933,14 @@ const bossCatalog = {
   },
   "malek": {
     group: "event",
-    name: "Малек",
+    name: "Солдат-демон Малек",
     bench: "beast",
     needs: ["damage","support"],
     advice: "Сверь условия задания события перед входом в бой.",
     source: "https://gamewith.jp/7taizai/article/show/205433",
     rotation: true,
-    originalName: "Malek",
+    originalName: "Demon Soldier Malek",
+    nameProof: {"label":"Карта артефакта CR-012 · RU","url":"https://7dshub.com/api/artifact/card?lang=ru"},
     teams: [
       {"ids":[315204,330202,312005,329502],"label":"Состав из гайда","stage":"","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/205433","date":"2026-09-03","refs":[538649,569133,170518,561078]},
       {"ids":[329103,329802,315204,328501],"label":"Состав из гайда","stage":"","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/205433","date":"2026-09-03","refs":[557264,565144,538649,537268]},
@@ -941,13 +949,14 @@ const bossCatalog = {
   },
   "kamoshida": {
     group: "event",
-    name: "Камосида",
+    name: "[Когнитивная проекция] Камошида",
     bench: "beast",
     needs: ["damage","support"],
     advice: "Сверь условия задания события перед входом в бой.",
     source: "https://gamewith.jp/7taizai/article/show/585964",
     rotation: true,
-    originalName: "Kamoshida",
+    originalName: "[Cognitive Projection] Kamoshida",
+    nameProof: {"label":"Сведения о противнике · экран RU","url":"https://hedwig-cf.netmarble.com/forum-common/nanagb/7ds_en/e4f76bc9dc2b417681808d4c0eaa6c3d_1794211698276.png"},
     teams: [
       {"ids":[314905,330802,330902,330602],"label":"Фарм","stage":"","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/585964","date":"2026-11-13","refs":[393645,585652,585651,585650]},
       {"ids":[329802,312005,330002,330602],"label":"Фарм","stage":"","by":"GameWith · JP","source":"https://gamewith.jp/7taizai/article/show/585964","date":"2026-11-13","refs":[565144,170518,565146,585650]},
@@ -957,7 +966,7 @@ const bossCatalog = {
   },
   "purinpu": {
     group: "event",
-    name: "Пуринпу",
+    name: "Purinpu",
     bench: "raid",
     needs: ["damage","support"],
     advice: "Сверь условия задания события перед входом в бой.",
@@ -1065,7 +1074,7 @@ const bossCatalog = {
   },
   "crockshell": {
     group: "event",
-    name: "Крокшелл",
+    name: "Тихая топь · Crockshell",
     bench: "raid",
     needs: ["damage","support"],
     advice: "Два отряда по три героя. Собери девять эффектов воспламенения, прежде чем переходить к основному урону.",
@@ -1073,7 +1082,8 @@ const bossCatalog = {
     rotation: true,
     paired: true,
     slots: 3,
-    originalName: "Crockshell",
+    originalName: "Demonic Beast Crockshell",
+    stageProof: {"name":"Тихая топь","url":"https://hedwig-cf.netmarble.com/forum-common/nanagb/7ds_en/a2253b8f428141fe8335bbfc86c24ca8_1689092959641.png"},
     teams: [
       {"ids":[303503,300609,322004,null],"label":"Состав для прохождения","stage":"Архивная ротация","by":"Altema · JP","source":"https://altema.jp/nanatsunotaizai/clockshell","date":"2022-04-01","pair":1,"side":"A"},
       {"ids":[354005,310103,304408,null],"label":"Состав для прохождения","stage":"Архивная ротация","by":"Altema · JP","source":"https://altema.jp/nanatsunotaizai/clockshell","date":"2022-04-01","pair":1,"side":"B"},

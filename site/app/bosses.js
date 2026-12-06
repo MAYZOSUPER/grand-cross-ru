@@ -13,8 +13,9 @@ function goalSelect(field,current){
     '<optgroup label="'+esc(label)+'">'+Object.entries(bossCatalog).filter(([,b])=>b.group===group).map(([k,b])=>option(k,b.name,current)).join('')+'</optgroup>').join('')+'</select>';
 }
 function bossEligible(key,id){
-  const attr=bossCatalog[key]?.attr;
-  return !attr||[attr,4,5,6].includes(card(id)?.attribute);
+  const boss=bossCatalog[key],hero=card(id);
+  if(boss?.excludedJob&&hero?.jobs?.includes(boss.excludedJob))return false;
+  return !boss?.attr||[boss.attr,4,5,6].includes(hero?.attribute);
 }
 function bossGuides(key){
   return bossCatalog[key].teams.map((t,i)=>({id:key+'-'+i,name:bossCatalog[key].name+' · '+t.label,source:t.source,slots:()=>t.ids}));
@@ -128,7 +129,7 @@ function bossTemplate(key,t,i,pool){
   return `<article class="tile"><div class="spread"><b>${esc(t.label)}${t.side?' · отряд '+t.side:''}</b><span class="badge">В пуле ${fit} из ${required}</span></div>
     <p class="meta">${esc([t.stage,t.by].filter(Boolean).join(' · '))}${esc(date)}</p>
     <div class="detailrow">${t.ids.slice(0,b.slots||4).map((id,j)=>id?`<div class="mini">${img(id)}<div><small>${j<modeSize(b.bench)?'На поле':'В запасе'}</small><br><b>${esc(full(id))}</b><br><small>${pool.includes(id)?'✓ В пуле':'Нет в выбранном пуле'}</small></div></div>`:'<p class="meta">Запас в источнике не указан</p>').join('')}</div>
-    ${t.note?`<p class="sub">${esc(t.note)}</p>`:''}<div class="controls">${sourceLink(t.source,'Открыть источник')}${pool.length?btn('bossAdapt:'+key+':'+i,b.paired?'Подобрать оба отряда из пула':'Подобрать по этой сборке'):''}</div></article>`;
+    ${t.note?`<p class="sub">${esc(t.note)}</p>`:''}<div class="controls">${sourceLink(t.source,'Открыть источник')}${t.screen?sourceLink(t.screen,'Скриншот отряда'):''}${pool.length?btn('bossAdapt:'+key+':'+i,b.paired?'Подобрать оба отряда из пула':'Подобрать по этой сборке'):''}</div></article>`;
 }
 function bossReference(s,expanded=false){
   const b=bossCatalog[s.goal];if(!b)return '';
@@ -138,7 +139,8 @@ function bossReference(s,expanded=false){
   const status=bossCalendar(b),label=b.paired?'Отряды A и B, в каждом на поле '+(b.slots||4)+' героя.':modeSize(b.bench)===4?'Четыре героя на поле.':'Три героя на поле и один в запасе.';
   return `<details class="panel bossref" ${expanded?'open':''}><summary><b>Составы сообщества · ${ordered.length}</b></summary>
     <p class="sub">${esc(b.name)} · ${label} ${esc(status)}</p><p class="sub">${esc(b.advice)}</p>
-    ${b.originalName?`<p class="meta">Название Global · ${esc(b.originalName)}. Написание имени босса в RU-клиенте требует сверки.</p>`:''}
+    ${b.originalName?`<p class="meta">Имя в английской версии · ${esc(b.originalName)}. ${b.nameProof?sourceLink(b.nameProof.url,b.nameProof.label):'Русское имя босса пока не подтверждено.'}</p>`:''}
+    ${b.stageProof?`<p class="meta">Этап в русской версии · ${esc(b.stageProof.name)}. ${sourceLink(b.stageProof.url,'Экран выбора команды · RU')}</p>`:''}
     ${b.attr?`<p class="note">На «Адской» подбор учитывает допустимые атрибуты бойцов. Герои в объединении выбираются из всего пула.</p>`:''}
     ${b.recommended?.length?`<p class="sub">Герои, которых рекомендует гайд: ${esc(b.recommended.map(full).join(' · '))}.</p>`:''}
     <div class="bosslist">${ordered.map(({t,i})=>bossTemplate(s.goal,t,i,s.pool)).join('')||'<p class="note">В проверенном источнике пока нет полного состава с установленными версиями героев. Доступен подбор по ролям.</p>'}</div>
