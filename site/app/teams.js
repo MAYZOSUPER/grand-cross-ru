@@ -76,10 +76,10 @@ function benchRationale(){
 let benchQuery=null;
 function benchSuggest(rawGoal){
  const goal=simGoal(rawGoal||benchLinkGoal(active(),state.mode)),s={goal,pool:simPool(),pin:0,position:'auto'};
- const results=simRank(s.pool,goal);benchQuery={s,results,signature:simSignature(s),target:state.side};
- const form=`<label class="field">Цель ${select('benchGoal',simGoalsView,goal)}</label><p class="sub">${s.pool.length} версий · ${Array.isArray(state.simPool)?'выбранный пул':'моя коллекция'}.</p>`;
+ const results=simTeamOptions(s);benchQuery={s,results,signature:simSignature(s),target:state.side};
+ const form=`<label class="field">Цель ${select('benchGoal',simGoalsView,goal)}</label><p class="sub">${s.pool.length} версий · ${Array.isArray(state.simPool)?'выбранный пул':'моя коллекция'}. Приоритеты основы · ${simGoals[goal].needs.map(role=>simRoles[role]).join(', ')}.</p>`;
  const items=results.map((r,i)=>{
- const alt=results[i===0?1:0];return `<details class="candidate" ${i===0?'open':''}><summary>Вариант ${i+1} · ${r.score.toLocaleString('ru')} балла</summary><div class="detailrow">${r.team.map((id,j)=>id?`<div class="mini">${img(id)}<div><small>${j<modeSize(simGoals[goal].bench)?'На поле':'В запасе'}</small><br><b>${esc(full(id))}</b>${r.links.ids[j]?`<br><small>Объединение · ${esc(full(r.links.ids[j]))}</small>`:''}</div></div>`:'').join('')}</div>${teamBreakdown(r,s,alt)}${sourceLink(r.source,'Гайд состава')} ${sourceLink(r.tierSource,'Тир-лист')}<div class="controls mt">${btn('benchUse:'+i,'Применить в «'+teamLabel(state.side)+'»','primary')}${btn('benchNew:'+i,'Сохранить новым составом')}</div></details>`});
+ const alt=results[i===0?1:0];return `<details class="candidate" ${i===0?'open':''}><summary>${r.conditionVariant?'Состав для «Окровавленности»':'Вариант '+(i+1)} · ${r.score.toLocaleString('ru')} балла</summary><div class="detailrow">${r.team.map((id,j)=>id?`<div class="mini">${img(id)}<div><small>${j<modeSize(simGoals[goal].bench)?'На поле':'В запасе'}</small><br><b>${esc(full(id))}</b>${r.links.ids[j]?`<br><small>Объединение · ${esc(full(r.links.ids[j]))}</small>`:''}</div></div>`:'').join('')}</div>${teamBreakdown(r,s,alt)}${sourceLink(r.source,'Гайд состава')} ${sourceLink(r.tierSource,'Тир-лист')}<div class="controls mt">${btn('benchUse:'+i,'Применить в «'+teamLabel(state.side)+'»','primary')}${btn('benchNew:'+i,'Сохранить новым составом')}</div></details>`});
  modal('Подбор из выбранного пула',form+(items.join('')||`<p class="note">В выбранном пуле пока нет героев. Отметь их в каталоге или измени пул для симуляции.</p>${btn('nav:roster','Мои герои','primary')} ${btn('simEdit','Выбрать пул')}`));
 }
 actions.benchSuggest=()=>benchSuggest();changes.benchGoal=v=>benchSuggest(v);

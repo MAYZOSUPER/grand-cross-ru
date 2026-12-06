@@ -146,12 +146,18 @@ const importLinks=(()=>{
     if(!root||!report)return;
     const {rows,teams}=report;
     const pool=new Set(simPool()),missing=report.changed.filter(id=>!pool.has(id));
-    const empty=!teams?'На стенде пока нет составов с героями.':!simPool().length?'Выбранный пул пуст.':'У текущих объединений нет замены с более высокой оценкой в выбранном пуле.';
+    const empty=!teams?'На стенде пока нет составов с героями.':!pool.size?'Выбранный пул пуст.':'Для текущих героев на поле и в запасе модель не нашла более выгодных помощников.';
+    const fieldIds=(report.changed.length?report.changed:state.owned).filter(owned);
+    if(!fieldIds.includes(report.fieldHero))report.fieldHero=fieldIds[0];
+    const trial=fieldIds.length?`<section class="tile mt"><h4>Проверить героя на поле</h4>
+      <div class="grid2"><label class="field">Герой ${select('importFieldHero',Object.fromEntries(fieldIds.map(id=>[id,full(id)])),report.fieldHero)}</label>
+      <label class="field">Цель подбора ${select('importFieldGoal',simGoalsView,report.fieldGoal)}</label></div>
+      ${btn('importFieldRun',pool.has(report.fieldHero)?'Подобрать состав с героем на поле':'Добавить героя в выбранный пул и подобрать состав','primary')}</section>`:'';
     root.innerHTML=`<div class="bar"><h3>Объединения после импорта</h3>${report.inline?btn('importLinkHide','Скрыть','linkbtn'):''}</div>
       ${report.message?`<p class="note" role="status">${esc(report.message)}</p>`:''}
-      ${teams?`<p class="meta">Проверено составов · ${teams}. Сравнение по обновлённым данным для режима каждого состава. Баллы показывают оценку модели.</p>`:''}
+      ${teams?`<p class="meta">Проверено составов · ${teams}. Здесь сравниваются помощники в ячейках объединения. Перестановки на поле и в запасе проверяет подбор команды.</p>`:''}
       ${missing.length?`<details class="details"><summary>Вне выбранного пула · ${missing.length}</summary><p>${esc(missing.map(full).join(' · '))}</p>${btn('simEdit','Выбрать пул')}</details>`:''}
-      ${rows.map(teamCard).join('')||`<p>${empty}</p>`}`;
+      ${rows.map(teamCard).join('')||`<p>${empty}</p>`}${trial}`;
   }
   function mountInline(){
     $('#modal #importLinkReport')?.remove();
@@ -160,7 +166,7 @@ const importLinks=(()=>{
   function show(before,changed=[],inline=false){
     document.getElementById('importLinkInline')?.remove();
     if(inline)mountInline();
-    report={before,changed:changed.map(Number),rows:[],inline,page:state.page,message:''};
+    report={before,changed:changed.map(Number),rows:[],inline,page:state.page,message:'',fieldGoal:simGoal(state.simGoal||state.mode)};
     scan();draw();
     if(inline)section()?.scrollIntoView({block:'start'});
   }
@@ -175,6 +181,15 @@ const importLinks=(()=>{
     if(section()&&report.signature!==reportStamp()){scan();draw();}
   }
   actions.importLinkHide=hide;
+  changes.importFieldHero=value=>{if(report&&owned(+value)){report.fieldHero=+value;draw();}};
+  changes.importFieldGoal=value=>{if(report&&Object.hasOwn(simGoals,value))report.fieldGoal=value;};
+  actions.importFieldRun=()=>{
+    if(!report||!section()||!owned(report.fieldHero))return;
+    const id=report.fieldHero,next={...state,page:'sim',simGoal:report.fieldGoal,simPin:id,simPosition:'main'};
+    if(!simPool().includes(id))next.simPool=[...simPool(),id];
+    if(!persist(next))return;
+    state=next;hide();dismiss();actions.simRun();
+  };
   document.getElementById('dialog').addEventListener('close',()=>{if(!$('#dialog').open)rendered();});
   actions.importLinkApply=(key,slot)=>{
     if(!section()||!report)return;

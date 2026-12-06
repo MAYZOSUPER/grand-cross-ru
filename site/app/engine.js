@@ -19,7 +19,8 @@ function effects(team,mode){
   if(rule.kind==='all'&&(matches.length!==front.length||front.length!==modeSize(mode)))continue;
   const recipients=rule.recipients==='owner'?[owner]:matches;
   if(!recipients.length)continue;
-  const raw=rule.kind==='per'?rule.amount*matches.length:rule.amount;
+  const perUnit=rule.amountByUlt?.[(state.linkBuild?.[owner]?.ult||1)-1]??rule.amount;
+  const raw=rule.kind==='per'?perUnit*matches.length:perUnit;
   const amount=rule.cap===undefined?raw:Math.min(raw,rule.cap);
   if(amount)result.push({key:owner+'|'+rule.label,owner,rule,amount,recipients});
  }
