@@ -4,7 +4,7 @@ const H=k=>RU[k]?.id, card=id=>heroes[id];
 const separateTitle=h=>h?.title&&h.name!==h.title&&!h.name.startsWith(h.title+' ')?h.title:'';
 const full=id=>card(id)?[separateTitle(card(id)),card(id).name].filter(Boolean).join(' '):'Свободно';
 const ruleOwner=r=>r.ownerId||H(r.owner);
-const modes={story:'Сюжет',farm:'Фарм этапов',pvp:'PvP без экипировки',elite:'PvP с экипировкой',beast:'Босс · 4 героя на поле'};
+const modes={story:'Сюжет',farm:'Фарм этапов',pvp:'PvP без экипировки',elite:'PvP с экипировкой',beast:'Босс · 4 героя на поле',raid:'Босс · 3 героя на поле и запас'};
 const races={1:'demon',2:'giant',3:'human',4:'fairy',5:'goddess',6:'unknown'};
 const modeSize=m=>m==='beast'?4:3;
 const tags=id=>{const h=card(id);if(!h)return [];return [races[h.kind],races[h.subKind],({1:'strength',2:'hpAttr',3:'speed'}[h.attribute]),...(h.jobs||[]).map(x=>({4:'ragnarok',6:'sins',8:'fourKnights'}[x]))].filter(Boolean)};

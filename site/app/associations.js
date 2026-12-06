@@ -26,8 +26,9 @@ function linkLegal(team,ids,slot,candidateId){
   return ![...team,...(ids||[]).filter((_,i)=>i!==slot)].some(id=>card(id)&&associationIsSame(card(id),donor));
 }
 function associationMode(goal){
-  if(['surtr','eikthyrnir','beast'].includes(goal))return 'beast';
-  return ['pvp','elite','farm'].includes(goal)?goal:'story';
+  if(typeof bossCatalog!=='undefined'&&Object.hasOwn(bossCatalog,goal))return bossCatalog[goal].bench;
+  if(['beast','surtr','eikthyrnir'].includes(goal))return 'beast';
+  return ['pvp','elite','farm','raid'].includes(goal)?goal:'story';
 }
 function associationWeights(host,mode,slot){
   const attack=(host.skills||[]).some(s=>s.rank===1&&s.slot!=='ULT'&&s.roles?.includes('damage'));

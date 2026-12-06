@@ -4,8 +4,7 @@ const simGoals = {
   farm: {name:'Фарм волн на авто', bench:'farm', needs:['aoe','damage'], advice:'Сравни время зачистки на одном этапе и при одинаковой еде.'},
   pvp: {name:'PvP без экипировки', bench:'pvp', needs:['damage','support'], advice:'Сравни со своим типичным соперником. Правило недели, первый ход и развитие героев могут изменить результат.'},
   elite: {name:'PvP с экипировкой', bench:'elite', needs:['damage','support'], advice:'Проверь боевую мощь и первый ход в игре с реальной экипировкой.'},
-  surtr: {name:'Сурт · состав Ragnarok', bench:'beast', needs:['damage','support'], guide:'rag', advice:'Проверь, сохраняет ли замена функцию героя на нужной фазе. Версия и развитие Фрейра в опубликованной сборке важны.'},
-  eikthyrnir: {name:'Эйктюрнир · 4-й этаж', bench:'beast', needs:['damage','support'], guide:'loki', advice:'В гайде основу ведёт Локи. При замене проверь карты, характеристики и условия прохождения нужной фазы.'}
+  ...Object.fromEntries(Object.entries(bossCatalog).map(([key,b])=>[key,{...b,name:bossGroups[b.group]+' · '+b.name,boss:true}]))
 };
 const simRoles = {damage:'атакующее умение',aoe:'атака по всем целям',heal:'лечение',stance:'стойка',cleanse:'снятие ослаблений',support:'защитная или поддерживающая функция'};
 const simGoalsView=Object.fromEntries(Object.entries(simGoals).map(([k,v])=>[k,v.name]));
@@ -15,10 +14,10 @@ function matchedPoolCards(){const marked=new Set(simPool());return filterCards(s
 const simCatalog=()=>Object.keys(heroes).map(Number);
 function simIds(ids){return [...new Set((Array.isArray(ids)?ids:[]).map(Number).filter(x=>card(x)))];}
 function simPool(){return simIds(Array.isArray(state.simPool)?state.simPool:state.owned);}
-function simGoal(key){return Object.hasOwn(simGoals,key)?key:key==='beast'?'surtr':'story';}
+function simGoal(key){return Object.hasOwn(simGoals,key)?key:key==='beast'?'surtr':key==='raid'?'red':'story';}
 function simGuides(key){
   const goal=simGoals[key];
-  if(goal.guide)return presets.filter(p=>p.id===goal.guide);
+  if(goal.boss)return bossGuides(key);
   if(goal.bench==='elite'||goal.bench==='pvp'){
     const meta=(window.GC_TIERS?.teamTiers||[]).filter(t=>t.mode==='pvp'&&t.slots?.length===4).map(t=>({
       id:t.id,name:t.name+' · тир '+t.tier+' (GameWith, Япония)',mode:goal.bench,slots:()=>t.slots,source:t.sourceUrl,tier:t.tier
@@ -57,6 +56,7 @@ function simGuideMatch(team,ctx){
     const front=p.ids.slice(0,active.length);
     const n=active.filter(id=>id&&front.includes(id)).length+(active.length===3&&team[3]&&p.ids[3]===team[3]?1:0);
     // A personal template is a weaker signal than a published lineup for this mode.
+    if(!n)continue;
     const weight=p.tier?({1:3.8,2:3.4,3:3}[p.tier]||3):p.source?3:1.2;
     const b=weight*n+(n===4?weight:0);
     if(b>bonus){best={p,n};bonus=b;}
@@ -78,12 +78,14 @@ function simScore(team,ctx,explain=false){
   const reserveEffect=sub&&ef.some(e=>e.owner===sub);
   const roleScore=met.reduce((s,r)=>s+(r===goal.needs[0]?7:4),0);
   const readiness=Math.min(2,front.reduce((s,id)=>s+table.get(id).level/150,0));
-  const tierPoints=front.reduce((s,id)=>s+table.get(id).influence,0)*(goal.guide?0.36:0.65);
-  const score=Math.round((front.length*4+(sub?1:0)+roleScore+synergy+bonus+(reserveEffect?3:reserveKnown?0.7:0)+readiness+tierPoints)*10)/10;
+  const tierPoints=front.reduce((s,id)=>s+table.get(id).influence,0)*(goal.boss?0.36:0.65);
+  const bossPicks=goal.recommended?front.filter(id=>goal.recommended.includes(id)).length:0;
+  const score=Math.round((bossPicks+front.length*4+(sub?1:0)+roleScore+synergy+bonus+(reserveEffect?3:reserveKnown?0.7:0)+readiness+tierPoints)*10)/10;
   if(!explain)return score;
   const reasons=[];
-  const citedGuide=best?.p||(goal.guide?ctx.guides[0]:null);
+  const citedGuide=best?.p||(goal.boss?ctx.guides[0]:null);
   const top=ef.slice().sort((a,b)=>b.recipients.length-a.recipients.length||b.amount-a.amount)[0];
+  if(goal.boss&&goal.recommended?.length){const hits=front.filter(id=>goal.recommended.includes(id));if(hits.length)reasons.push('В гайде для этой битвы рекомендованы '+hits.map(full).join(' · ')+'.');}
   if(best)reasons.push('Совпадений по позиции поле/запас с ориентиром «'+best.p.name+'» — '+best.n+'.');
   else if(citedGuide)reasons.push('Участники гайда «'+citedGuide.name+'» отсутствуют на соответствующих позициях. Этот вариант требует проверки фаз в игре.');
   if(met.length)reasons.push('Подтверждённые функции на поле: '+met.map(r=>simRoles[r]).join(', ')+'.');
@@ -92,12 +94,13 @@ function simScore(team,ctx,explain=false){
   if(top){
     reasons.push(card(top.owner).name+' даёт «'+top.rule.label+'» +'+top.amount+'% ('+top.recipients.map(x=>card(x).name).join(', ')+').');}
   if(sub)reasons.push('В запасе '+full(sub)+'. '+(reserveEffect?'На старте подтверждён эффект для выбранной основы.':reserveKnown?'Метка способности допускает работу из запаса. Проверь условия в карточке.':'Запасной участник для выхода после потери героя. Стартовый бонус из запаса не подтверждён.'));
-  return {team:team.slice(),score,missing,reasons,points:{slots:front.length*4+(sub?1:0),roles:roleScore,synergy,guide:bonus,reserve:reserveEffect?3:reserveKnown?0.7:0,levels:readiness,tier:tierPoints},source:citedGuide?.source||'',title:citedGuide?.name||goal.name,guide:citedGuide,tierSource:topTier?table.get(topTier).tier.sourceUrl:'',ruleSource:top?.rule.source||'',confirmedEffects:ef.length};
+  return {team:team.slice(),score,missing,reasons,points:{slots:front.length*4+(sub?1:0),roles:roleScore,synergy,guide:bonus+bossPicks,reserve:reserveEffect?3:reserveKnown?0.7:0,levels:readiness,tier:tierPoints},source:citedGuide?.source||'',title:citedGuide?.name||goal.name,guide:citedGuide,tierSource:topTier?table.get(topTier).tier.sourceUrl:'',ruleSource:top?.rule.source||'',confirmedEffects:ef.length};
 }
 function simRank(pool,rawGoal,pin=0,position='auto',limit=3,frontRace=null){
   if(typeof syncDerivedRules==='function')syncDerivedRules();
   const key=simGoal(rawGoal),ids=simIds(pool),ctx=simData(ids,key),n=modeSize(ctx.goal.bench);
-  if(!ids.length||pin&&!ids.includes(pin)||position==='sub'&&n===4)return [];
+  const eligible=ids.filter(id=>bossEligible(key,id));
+  if(!eligible.length||pin&&!eligible.includes(pin)||position==='sub'&&n===4)return [];
   function shortList(isReserve){
     function priority(id){
       const info=ctx.table.get(id),guideCount=ctx.guides.filter(p=>isReserve?p.ids[3]===id:p.ids.slice(0,n).includes(id)).length;
@@ -105,13 +108,13 @@ function simRank(pool,rawGoal,pin=0,position='auto',limit=3,frontRace=null){
       return 4*Math.min(guideCount,2)+Math.min(calc,2)*1.5+(isReserve?(info.cond.includes(2)?3:0):
         ctx.goal.needs.reduce((s,r)=>s+(info.roles.has(r)?2:0),0)+info.influence)+info.level/120;
     }
-    const ranked=ids.map(id=>[id,priority(id)]).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(x=>x[0]);
+    const ranked=eligible.map(id=>[id,priority(id)]).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(x=>x[0]);
     // Include guide anchors and a few top candidates of every race, beyond the general shortlist.
-    const extras=new Set([pin,...ctx.guides.flatMap(g=>g.ids)].filter(id=>id&&ctx.table.has(id)));
+    const extras=new Set([pin,...ctx.guides.flatMap(g=>g.ids)].filter(id=>id&&eligible.includes(id)));
     for(let k=1;k<=6;k++)for(const id of ranked.filter(id=>card(id).kind===k).slice(0,2))extras.add(id);
     return [...new Set([...ranked.slice(0,20),...extras])];
   }
-  const frontIds=frontRace?ids.filter(id=>tags(id).includes(frontRace)):shortList(false),subIds=n===3?shortList(true):[];
+  const frontIds=frontRace?eligible.filter(id=>tags(id).includes(frontRace)):shortList(false),subIds=n===3?shortList(true):[];
   if(frontRace&&(frontIds.length<n||pin&&position==='main'&&!frontIds.includes(pin)))return [];
   function beam(forcedSlot){
     if(frontRace&&forcedSlot>=0&&forcedSlot<n&&!frontIds.includes(pin))return [];
@@ -154,7 +157,9 @@ function simRank(pool,rawGoal,pin=0,position='auto',limit=3,frontRace=null){
 // A battle-triggered effect can matter even when the generic score prefers healing.
 // Keep its lineup identifiable without inventing a numeric value for Bloodsoaked.
 function simTeamOptions(s){
+  if(bossCatalog[s.goal]?.paired)return bestBossPair(s);
   const results=simRank(s.pool,s.goal,s.pin,s.position);
+  if(bossCatalog[s.goal])appendBossMatches(results,s);
   const ellie=331001,h=card(ellie);
   if(!s.pool.includes(ellie)||s.pin&&(s.pin!==ellie||s.position==='sub')||!h?.detailVerified||h.ruleOutdated||
      !h.passiveText?.includes('Если все участвующие в битве союзники принадлежат к расе богинь'))return results;
@@ -205,7 +210,7 @@ function bannerFit(heroId, mode, pool=state.owned){
 function simSettings(){
   const goal=simGoal(state.simGoal||state.mode),pool=simPool();
   const pin=pool.includes(+state.simPin)?+state.simPin:0;
-  const position=pin&&Object.hasOwn(simPositions,state.simPosition)&&!(state.simPosition==='sub'&&simGoals[goal].bench==='beast')?state.simPosition:'auto';
+  const position=pin&&Object.hasOwn(simPositions,state.simPosition)&&!(state.simPosition==='sub'&&(simGoals[goal].bench==='beast'||simGoals[goal].paired))?state.simPosition:'auto';
   return {goal,pool,pin,position};
 }
 function simSignature(s){
@@ -283,31 +288,31 @@ function simResult(r,i,s){
     }
     return (h.conditions||[]).includes(1)?'Для уникальной способности требуется выход на поле.':'Проверь действие умений на нужной фазе.';
   }
-  return `<section class="panel"><div class="bar"><h3>${r.conditionVariant?'Состав для «Окровавленности»':'Вариант '+(i+1)}</h3><span class="badge">${r.score.toLocaleString('ru')} балла</span></div>
-   <div class="detailrow">${r.team.map((id,j)=>id?`<div class="mini"><img alt="" src="${esc(card(id).image)}"><div><small>${j<count?'На поле · '+(j+1):'В запасе'}</small><br><b>${esc(full(id))}</b>${!owned(id)?' · <small>гипотетически</small>':''}<br><small>${esc(roleLine(id,j))}</small></div></div>`:`<p class="sub">${j<count?'На поле · '+(j+1):'В запасе'} · свободно</p>`).join('')}</div>
+  return `<section class="panel"><div class="bar"><h3>${r.bossLabel?esc(r.bossLabel):r.conditionVariant?'Состав для «Окровавленности»':'Вариант '+(i+1)}</h3><span class="badge">${r.score.toLocaleString('ru')} балла</span></div>
+   <div class="detailrow">${r.team.slice(0,goal.slots||4).map((id,j)=>id?`<div class="mini"><img alt="" src="${esc(card(id).image)}"><div><small>${j<count?'На поле · '+(j+1):'В запасе'}</small><br><b>${esc(full(id))}</b>${!owned(id)?' · <small>гипотетически</small>':''}<br><small>${esc(roleLine(id,j))}</small></div></div>`:`<p class="sub">${j<count?'На поле · '+(j+1):'В запасе'} · свободно</p>`).join('')}</div>
    <details class="details"><summary>Объединения · ${r.links.ids.filter(Boolean).length} из ${r.team.filter(Boolean).length}</summary>
    ${r.team.map((id,j)=>!id?'':r.links.rows[j]?`<p><b>${esc(full(id))} ← ${esc(full(r.links.ids[j]))}</b><br><span class="sub">${esc(r.links.rows[j].reason)}</span></p>`:`<p class="sub">${esc(full(id))} · свободно</p>`).join('')}
    <p class="meta">Состав · ${r.teamScore.toLocaleString('ru')} балла. Объединения · ${r.links.score.toLocaleString('ru',{maximumFractionDigits:2})}.</p></details>
-   ${teamBreakdown(r,s,simLast?.teams[i===0?1:0])}
+   ${teamBreakdown(r,s,r.pairSide?null:simLast?.teams[i===0?1:0])}
    ${r.missing.length?`<p class="note">Требует проверки: ${esc(r.missing.join(', '))}. Эти функции не подтверждены для выбранной основы.</p>`:''}
-   ${goal.guide&&r.guide?`<p class="sub">Из состава гайда не вошли: ${esc(r.guide.ids.filter(id=>id&&!r.team.includes(id)).map(full).join(' · ')||'все участники на месте')}.</p>` : ''}
+   ${goal.boss&&r.guide?`<p class="sub">Из состава гайда не вошли: ${esc(r.guide.ids.filter(id=>id&&!r.team.includes(id)).map(full).join(' · ')||'все участники на месте')}.</p>` : ''}
    <p class="meta">${esc(goal.advice)}</p><div class="controls mt">${btn('simApply:'+i,'Примерить в «'+teamLabel(state.side)+'»','primary')}${r.source?link(r.source,'Гайд состава'):''}${r.tierSource?link(r.tierSource,'Тир-лист героев'):''}${r.ruleSource?link(r.ruleSource,'Карточка способности'):''}</div></section>`;
 }
 function generator(){
   const s=simSettings(),has=simLast?.signature===simSignature(s),size=modeSize(simGoals[s.goal].bench);
   const pool=s.pool.slice().sort((a,b)=>full(a).localeCompare(full(b),'ru'));
-  return `<section class="panel"><div class="bar"><h2>Подобрать команду</h2><span class="badge">${size===4?'4 на поле':'3 на поле и запас'}</span></div>
-  <div class="grid2"><label class="field">Цель подбора ${select('simGoal',simGoalsView,s.goal)}</label><div class="field"><b>Пул героев</b><div class="controls">${btn('simEdit','Выбрать героев')}<span class="sub">${s.pool.length} · ${Array.isArray(state.simPool)?'мой выбор':'моя коллекция'}</span></div></div></div>
+  return `<section class="panel"><div class="bar"><h2>Подобрать команду</h2><span class="badge">${bossCatalog[s.goal]?.slots===3?'3 на поле в каждом отряде':size===4?'4 на поле':'3 на поле и запас'}</span></div>
+  <div class="grid2"><label class="field">Цель подбора ${goalSelect('simGoal',s.goal)}</label><div class="field"><b>Пул героев</b><div class="controls">${btn('simEdit','Выбрать героев')}<span class="sub">${s.pool.length} · ${Array.isArray(state.simPool)?'мой выбор':'моя коллекция'}</span></div></div></div>
   <div class="grid2 mt"><label class="field">Обязательный участник <select data-change="simPin">${option(0,'Любой из пула',s.pin)}${pool.map(id=>option(id,full(id),s.pin)).join('')}</select></label>
-  ${s.pin?`<label class="field">Позиция выбранного героя ${select('simPosition',size===4?{auto:'На поле'}:simPositions,size===4?'auto':s.position)}</label>`:''}</div>
+  ${s.pin?`<label class="field">Позиция выбранного героя ${select('simPosition',size===4||bossCatalog[s.goal]?.paired?{auto:'На поле'}:simPositions,size===4||bossCatalog[s.goal]?.paired?'auto':s.position)}</label>`:''}</div>
   <p class="sub">Приоритеты основы для этой цели · ${simGoals[s.goal].needs.map(role=>simRoles[role]).join(', ')}. При сравнении также учитываются опубликованные составы, тиры для режима, стартовые эффекты, уровни и объединения.</p>
   ${s.pool.length?btn('simRun','Подобрать варианты','primary'):'<p class="note">Добавь хотя бы одного героя в пул.</p>'}
   <details class="details"><summary>Как сравниваются варианты</summary><p class="sub">Модель даёт баллы за заполнение основы, нужные функции, совпадение позиций в гайде, охват союзников пассивными навыками и работу из запаса. Личный уровень немного влияет на равные варианты. Действия противника и вероятность победы модель не рассчитывает.</p>
-  <p class="sub">Для каждого финального состава перебираются допустимые назначения объединений из всего выбранного пула. Максимизируется сумма баллов четырёх назначений. В неё входят переданные атака, оборона и ОЗ, «Узы судьбы», совместная атака и распознанные эффекты Милости и Единства. Фарм придаёт больший вес атаке, PvP — ОЗ, а у героя со стойкой выше вес обороны. Вес резерва — 55% в PvP и 35% в сюжете и фарме. На боссе все четыре места имеют полный вес. Модель сохраняет собственную Милость и учитывает каждую одноимённую Милость один раз. Условные эффекты дают баллы за подходящую механику. Дополнительные взаимодействия нескольких эффектов Единства требуют проверки в бою.</p>
+  <p class="sub">Для каждого финального состава перебираются допустимые назначения объединений из всего выбранного пула. Максимизируется сумма баллов четырёх назначений. В неё входят переданные атака, оборона и ОЗ, «Узы судьбы», совместная атака и распознанные эффекты Милости и Единства. Фарм придаёт больший вес атаке, PvP — ОЗ, а у героя со стойкой выше вес обороны. Вес резерва — 55% в PvP и 35% в сюжете и фарме. В бою с четырьмя героями на поле все позиции имеют полный вес. Модель сохраняет собственную Милость и учитывает каждую одноимённую Милость один раз. Условные эффекты дают баллы за подходящую механику. Дополнительные взаимодействия нескольких эффектов Единства требуют проверки в бою.</p>
   <p class="sub">Без личного значения берётся максимум соответствующей характеристики из каталога. Неуказанный суперприем считается 1/6. Для личного прогноза укажи уровень суперприема и характеристики объединённых героев на стенде.</p>
   <div class="controls">${link(associationSources.formation,'Правила объединений')}${link(associationSources.grace,'Милости · Netmarble')}${link(associationSources.unity,'Единство · Netmarble')}</div>
   <p class="sub">Из большого каталога выбирается до 20 первых кандидатов на позицию по этим признакам, дополнительно — герои гайдов, представители каждой расы и обязательный участник. На каждом шаге остаются до 30 комбинаций. Поиск приближённый. Показывается до трёх рейтинговых вариантов. Для Кровавой Элли также проверяется основа из богинь. Герои с частично изученными способностями могут оказаться ниже.</p></details></section>
-  <div id="simResults">${has?(simLast.teams.length?`<div class="grid2">${simLast.teams.map((r,i)=>simResult(r,i,s)).join('')}</div>`:'<p class="note">Для этого пула и обязательной позиции состав не найден.</p>'):''}</div>`;
+  ${bossReference(s)}<div id="simResults">${has?(simLast.teams.length?`<div class="grid2">${simLast.teams.map((r,i)=>simResult(r,i,s)).join('')}</div>`:`<p class="note">${bossCatalog[s.goal]?.paired?'Для двух отрядов нужны '+((bossCatalog[s.goal].slots||4)*2)+' совместимых героев из пула.':'Для этого пула и обязательной позиции состав не найден.'}</p>`):''}</div>`;
 }
 
 for(const key of ['race','property','skill'])changes['pool_'+key]=v=>{simFilters[key]=v;simPage=0;simRefreshPicker()};

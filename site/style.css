@@ -121,5 +121,6 @@ dialog:has(#importLinkReport){width:min(860px,96vw);max-height:92vh}
 .batch-conflict button,.batch-suggestions button{white-space:normal;overflow-wrap:anywhere}
 .stat-dialog select,.stat-dialog .field{min-width:0;max-width:100%}
 @media(max-width:680px){.stat-layout{grid-template-columns:minmax(0,1fr);gap:8px}.stat-map img{max-height:42vh}.stat-dialog{padding:14px}.stat-dialog .bar{flex-wrap:wrap}}
+.bossref{margin:1rem 0}.bossref>summary{cursor:pointer}.bosslist{display:grid;gap:.8rem;margin-bottom:.8rem}.bosslist .detailrow{margin:.7rem 0}.bossref .mini{min-width:0;overflow-wrap:anywhere}.bossref .controls{flex-wrap:wrap}
 
 :root{--cover:url('./assets/cover.webp')}

@@ -11,6 +11,7 @@ const guide = 'https://guide.netmarble.com/nanagb';
 const hub = 'https://7dshub.com/api';
 const rateUrl = guide + '/3850';
 const reference = {
+  bossPlayers: ['Прохождения игроков Global · форум Netmarble', forum+'/list/235/1'],
   forum: ['Новости и лотереи Global · Netmarble', forum + '/list/1/1'],
   pools: ['Состав лотерей · Netmarble и каталог RU 7DS Hub', rateUrl],
   choices: ['Настройка праздничных лотерей · 7DS Hub', 'https://7dshub.com/gamble'],
@@ -299,6 +300,40 @@ async function ticketDraws(previous,catalog,checkedAt) {
   return result;
 }
 
+async function playerBossGuides(previous) {
+  const boards=[
+    [209,()=>['dkhell','dkextreme']],
+    [286,()=>['legendEst']],
+    [235,title=>{
+      if(/ratatosk/i.test(title))return ['rat'];
+      if(/hraesvelg|hresvelg/i.test(title)){
+        if(/floor.?4|4th floor|piso 4/i.test(title))return ['bird4'];
+        if(/floor.?[123]|[123](?:rd|st|nd) floor|piso [123]/i.test(title))return ['bird'];
+      }
+      return [];
+    }]
+  ];
+  const settled=await Promise.allSettled(boards.map(async ([board,targets])=>{
+    const page=await request(forumApi+'/list?menuSeq='+board+'&rows=80&start=0&viewType=pv');
+    if(page.code!==0||!page.articleList?.length)throw Error('Нет записей на форуме '+board);
+    const count=new Map(),seen=new Set(),output=[];
+    for(const post of page.articleList){
+      const title=plain(post.title).slice(0,180);
+      if(post.menuSeq!==board||!Number.isSafeInteger(post.id)||!Number.isFinite(post.regDate)||!title||
+        !/guide|strateg|team|how to|floor|equipo|clear|farming/i.test(title)||/posting event|strategy event\s*\]?$/i.test(title))continue;
+      const topic=targets(title);
+      const key=topic.join('-'),signature=String(post.memberSeq)+'|'+key;
+      if(!key||seen.has(signature)||(count.get(key)||0)>=4)continue;
+      seen.add(signature);count.set(key,(count.get(key)||0)+1);
+      output.push({id:'boss-post-'+post.id,sourceId:'bossPlayers',board,bossTargets:topic,category:'Боссы',
+        title,summary:'Прохождение на форуме игроков Global.',steps:[],sourceUrl:forum+'/view/'+board+'/'+post.id,
+        updatedAt:new Date(post.regDate).toISOString().slice(0,10)});
+    }
+    return output;
+  }));
+  if(settled.every(x=>x.status==='rejected'))throw Error('Разделы прохождений Global недоступны');
+  return settled.flatMap((x,i)=>x.status==='fulfilled'?x.value:(previous.guides||[]).filter(g=>g.sourceId==='bossPlayers'&&g.board===boards[i][0]));
+}
 async function refreshFeed({previous={},now=new Date(),catalog}={}) {
   const checkedAt=now.toISOString(), sources=[];
   if(!catalog) {
@@ -313,11 +348,12 @@ async function refreshFeed({previous={},now=new Date(),catalog}={}) {
       sources.push({id,label,url,status:old?.lastSuccess?'stale':'error',lastSuccess:old?.lastSuccess||null,checkedAt,warning:String(e.message||e)});return fallback();
     }
   }
-  const [main,guides,awardRows,tickets]=await Promise.all([
+  const [main,guides,awardRows,tickets,playerGuides]=await Promise.all([
     layer('forum',()=>readForum(previous,now),()=>({banners:(previous?.banners||[]).filter(b=>b.poolKind!=='ticket'&&possiblyCurrent(b,now)),news:previous?.news||[]})),
     layer('guide',()=>officialGuides(previous,now),()=>previous?.guides?.filter(g=>g.sourceId==='guide')||seeds.map(g=>({...g,sourceId:'guide',updatedAt:'2026-12-05'}))),
     layer('achievement',achievements,()=>previous?.guides?.filter(g=>g.sourceId==='achievement')||[]),
     layer('tickets',()=>ticketDraws(previous,catalog,checkedAt),()=>previous?.banners?.filter(b=>b.poolKind==='ticket')||[]),
+    layer('bossPlayers',()=>playerBossGuides(previous),()=>previous?.guides?.filter(g=>g.sourceId==='bossPlayers')||[]),
   ]);
   const [pools,choices]=await Promise.all([layer('pools',()=>readPools(main.banners,catalog,previous),()=>{
     const values={};
@@ -341,11 +377,11 @@ async function refreshFeed({previous={},now=new Date(),catalog}={}) {
     }
     return merged;
   });
-  const result={checkedAt,banners:[...banners,...tickets],news:main.news,guides:[...guides,...dated],heroTiers:[],teamTiers:[],sources:sources.sort((a,b)=>a.id.localeCompare(b.id))};
+  const result={checkedAt,banners:[...banners,...tickets],news:main.news,guides:[...guides,...dated,...playerGuides],heroTiers:[],teamTiers:[],sources:sources.sort((a,b)=>a.id.localeCompare(b.id))};
   for(const k of ['banners','news','guides']) for(const x of result[k]) x.contentHash=fingerprint({...x,contentHash:undefined});
   return result;
 }
-module.exports={refreshFeed};
+module.exports={refreshFeed,playerBossGuides};
 if(require.main===module) (async()=>{
   const target=path.join(__dirname,'feed-snapshot.json');
   let previous;try{previous=JSON.parse(await fs.readFile(target,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}

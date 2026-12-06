@@ -3,7 +3,7 @@ const benchLinkCache=new Map();
 const linkStatNames={atk:'Атака',def:'Оборона',hp:'ОЗ'};
 function benchLinkGoal(build,mode){
  const goal=build.associationGoal||state.simGoal;
- return simGoals[goal]?.bench===mode?goal:mode==='beast'?'surtr':mode;
+ return simGoals[goal]?.bench===mode?goal:mode==='beast'?'surtr':mode==='raid'?'red':mode;
 }
 function selectedLinks(build,mode=state.mode){
  const pool=simPool(),goal=benchLinkGoal(build,mode),team=build.team;

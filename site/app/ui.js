@@ -21,9 +21,9 @@ function dismiss(){if($('#dialog').open)$('#dialog').close();dialogContext=null}
 function render(){
  $('#view').removeAttribute('aria-busy');
  const page=pages[state.page]?state.page:'bench',p=pages[page];
- $('#nav').innerHTML=['bench','sim','roster','builds','tiers','banners','library','guide','journal'].map(k=>[k,pages[k]]).map(([k,v])=>`<button class="navbtn ${k===page?'active':''}" data-act="nav:${k}" ${k===page?'aria-current="page"':''}>${icon(k)}${v[0]}</button>`).join('');
+ $('#nav').innerHTML=['bench','sim','bosses','roster','builds','tiers','banners','library','guide','journal'].map(k=>[k,pages[k]]).map(([k,v])=>`<button class="navbtn ${k===page?'active':''}" data-act="nav:${k}" ${k===page?'aria-current="page"':''}>${icon(k)}${v[0]}</button>`).join('');
  $('#kicker').textContent=p[1];$('#page-title').textContent=p[0];$('#subtitle').textContent=p[2];
- $('#view').innerHTML=({bench,builds,roster,guide,journal,sim:generator,tiers:tierPage,banners:bannerPage,library:libraryPage,updates:updatesPage})[page]();
+ $('#view').innerHTML=({bench,builds,roster,guide,journal,sim:generator,bosses:bossPage,tiers:tierPage,banners:bannerPage,library:libraryPage,updates:updatesPage})[page]();
  if(typeof decorateLiveHeader==='function')decorateLiveHeader();
  if(typeof importLinks!=='undefined')importLinks.rendered();
  if(!saveOK)$('#view').insertAdjacentHTML('afterbegin','<p class="note">Браузер не сохраняет профиль между запусками.</p>');

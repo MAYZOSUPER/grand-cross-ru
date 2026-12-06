@@ -151,7 +151,7 @@ const importLinks=(()=>{
     if(!fieldIds.includes(report.fieldHero))report.fieldHero=fieldIds[0];
     const trial=fieldIds.length?`<section class="tile mt"><h4>Проверить героя на поле</h4>
       <div class="grid2"><label class="field">Герой ${select('importFieldHero',Object.fromEntries(fieldIds.map(id=>[id,full(id)])),report.fieldHero)}</label>
-      <label class="field">Цель подбора ${select('importFieldGoal',simGoalsView,report.fieldGoal)}</label></div>
+      <label class="field">Цель подбора ${goalSelect('importFieldGoal',report.fieldGoal)}</label></div>
       ${btn('importFieldRun',pool.has(report.fieldHero)?'Подобрать состав с героем на поле':'Добавить героя в выбранный пул и подобрать состав','primary')}</section>`:'';
     root.innerHTML=`<div class="bar"><h3>Объединения после импорта</h3>${report.inline?btn('importLinkHide','Скрыть','linkbtn'):''}</div>
       ${report.message?`<p class="note" role="status">${esc(report.message)}</p>`:''}
